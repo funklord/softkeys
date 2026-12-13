@@ -59,8 +59,8 @@ sk_keyboard::sk_keyboard(sk_target *target, QWidget *parent)
       m_group_button(nullptr),
       m_settings_button(nullptr),
       m_hide_button(nullptr),
-      m_system_button(nullptr),
       m_script_button(nullptr),
+      m_system_button(nullptr),
       m_group(0),
       m_style(sk_catalog::STYLE_COMPACT) {
 	/*
