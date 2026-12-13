@@ -100,6 +100,7 @@ private slots:
 	void the_switch_shows_over_a_field_while_the_panel_is_up();
 	void the_side_column_is_one_key_wide();
 	void the_full_pages_share_a_bottom_row_and_esc_top_left();
+	void a_label_grows_with_its_key_and_fits_it();
 };
 
 void softkeys_test::a_tap_cycles_once_locked_off() {
@@ -584,6 +585,54 @@ void softkeys_test::the_full_pages_share_a_bottom_row_and_esc_top_left() {
 		QVERIFY2(first.label == QStringLiteral("Esc") && first.value == Qt::Key_Escape,
 		         qPrintable(page.id + QStringLiteral(" starts with ") + first.label));
 	}
+}
+
+/*
+ * A label is sized to its key, not to the desktop's text: the holder
+ * found a phone's labels too small (through BeerSSH, 2026-12-12), where a
+ * 120px key drew a letter in the widget's font.
+ */
+void softkeys_test::a_label_grows_with_its_key_and_fits_it() {
+	QFont base = QApplication::font();
+	base.setPixelSize(16);
+
+	/* A phone's key: tall and fairly wide, so a letter grows to the share. */
+	const QSize phone(81, 118);
+	const QFont letter = sk_key_cap::label_font(base, QStringLiteral("q"), phone);
+	const qreal cap = QFontMetricsF(letter).capHeight();
+	QVERIFY2(cap >= phone.height() * sk_key_cap::SK_LABEL_HEIGHT_SHARE * 0.9 &&
+	                 cap <= phone.height() * sk_key_cap::SK_LABEL_HEIGHT_SHARE * 1.1,
+	         qPrintable(QStringLiteral("a capital is %1px on a %2px key").arg(cap).arg(phone.height())));
+
+	/* A long label on the same key grows only as far as its width allows. */
+	const QFont word = sk_key_cap::label_font(base, QStringLiteral("PgUp"), phone);
+	QVERIFY(QFontMetrics(word).horizontalAdvance(QStringLiteral("PgUp")) <= phone.width());
+	QVERIFY(word.pixelSize() > base.pixelSize());
+
+	/* A key too small to grow into draws exactly as fitted_font would. */
+	const QSize small(30, 24);
+	QCOMPARE(sk_key_cap::label_font(base, QStringLiteral("q"), small),
+	         sk_key_cap::fitted_font(base, QStringLiteral("q"), small.width()));
+	QCOMPARE(sk_key_cap::label_font(base, QStringLiteral("PgUp"), small),
+	         sk_key_cap::fitted_font(base, QStringLiteral("PgUp"), small.width()));
+
+	/* And a keyboard really draws its letters bigger on a bigger key. */
+	recording_target target;
+	sk_keyboard keyboard(&target);
+	keyboard.set_style(sk_catalog::STYLE_COMPACT);
+	keyboard.resize(400, 700);
+	keyboard.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&keyboard));
+	QAbstractButton *q = button_labelled(keyboard, QStringLiteral("q"));
+	QVERIFY(q);
+	QTRY_VERIFY(q->height() > 60);
+	const QFont drawn = sk_key_cap::label_font(q->font(), QStringLiteral("q"),
+	                                           q->rect().adjusted(2, 1, -2, -1).size());
+	QVERIFY2(QFontInfo(drawn).pixelSize() > QFontInfo(q->font()).pixelSize(),
+	         qPrintable(QStringLiteral("a %1x%2 key draws q at %3px, its font %4px")
+	                            .arg(q->width()).arg(q->height())
+	                            .arg(QFontInfo(drawn).pixelSize())
+	                            .arg(QFontInfo(q->font()).pixelSize())));
 }
 
 int main(int argc, char *argv[]) {

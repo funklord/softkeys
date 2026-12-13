@@ -124,6 +124,23 @@ public:
 	 */
 	static QFont fitted_font(const QFont &base, const QString &text, int width);
 
+	/*
+	 * The font a label is drawn in on a key whose label box is `box`:
+	 * grown from `base` until a capital stands SK_LABEL_HEIGHT_SHARE of
+	 * the box's height (a word, less), then shrunk as far as fitted_font would to fit
+	 * the width. Never smaller than fitted_font(base) would give, so a
+	 * key too small to grow into draws as it did before.
+	 *
+	 * Sized to the key because the widget's font is sized to the
+	 * desktop's text: on a phone's 120px key a lower-case letter was
+	 * 25px of ink, a fifth of the key, and the holder found the labels
+	 * too small to read at a glance (through BeerSSH, 2026-12-12).
+	 */
+	static QFont label_font(const QFont &base, const QString &text, const QSize &box);
+
+	/* How far a capital reaches up a key's label box, at most. */
+	static constexpr qreal SK_LABEL_HEIGHT_SHARE = 0.42;
+
 protected:
 	void paintEvent(QPaintEvent *event) override;
 

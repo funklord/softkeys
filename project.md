@@ -167,6 +167,21 @@ tablet's width, which the first version of the test caught.
 `the_side_column_is_one_key_wide` checks a phone and a tablet width, and
 without the fit fails at 320 (a 12px column beside a 27px letter).
 
+**A label is sized to its key, not to the desktop's text (the holder,
+through BeerSSH, 2026-12-12: "the keyboard font is too small it should
+optimize for visibility").** On BeerSSH's emulator a 120px key drew a
+lower-case letter 25px tall, in the widget's font, which `fitted_font` only
+ever shrank. `sk_key_cap::label_font` now grows a single glyph until a
+capital stands `SK_LABEL_HEIGHT_SHARE` (0.42) of the key's height, a word
+to 0.6 of that with a margin either side, each then shrunk to fit the
+width; the AltGr hint grows to 0.45 of the label. Words grow less because,
+grown to the full share, Shift and Esc out-shouted the letters and Alt
+stood taller than Ctrl only for being shorter -- seen in the render, not in
+an assertion. A key too small to grow draws exactly as before, through the
+style, so `needs_own_paint` keeps its meaning and BeerSSH's test of it
+holds. No consumer knob: BeerSSH sets no font and takes what this does.
+`a_label_grows_with_its_key_and_fits_it` fails with the growth taken out.
+
 ## 7. Open
 
 - **Application shortcuts are not reached from the keyboard.** The focus

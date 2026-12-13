@@ -1,5 +1,6 @@
 #include "softkeys/key_cap.h"
 
+#include <QFontInfo>
 #include <QFontMetrics>
 #include <QPainter>
 #include <QStyleOptionToolButton>
@@ -79,6 +80,51 @@ QFont sk_key_cap::fitted_font(const QFont &base, const QString &text, int width)
 	return chosen;
 }
 
+namespace {
+
+int pixel_size(const QFont &font) {
+	return font.pixelSize() > 0 ? font.pixelSize() : QFontInfo(font).pixelSize();
+}
+
+} /* namespace */
+
+QFont sk_key_cap::label_font(const QFont &base, const QString &text, const QSize &box) {
+	const QFont fitted = fitted_font(base, text, box.width());
+	if (text.isEmpty() || box.width() <= 0 || box.height() <= 0) return fitted;
+
+	/*
+	 * The cap height is measured, not assumed: the ratio of a capital to
+	 * the em differs by a third between fonts, and a phone's and a
+	 * desktop's defaults are different fonts.
+	 */
+	const int base_pixels = pixel_size(base);
+	const qreal cap = QFontMetricsF(base).capHeight();
+	if (base_pixels <= 0 || cap <= 0) return fitted;
+	/*
+	 * A word grows less than a glyph, as a printed keycap's does: grown
+	 * to the full share, Shift and Esc out-shouted the letters beside
+	 * them and ran edge to edge, and Alt stood taller than Ctrl only
+	 * because it is shorter. A word also keeps a margin either side.
+	 */
+	const bool word = text.size() > 1;
+	const qreal share = word ? SK_LABEL_HEIGHT_SHARE * 0.6 : SK_LABEL_HEIGHT_SHARE;
+	const int room = word ? int(box.width() * 0.85) : box.width();
+	const int wanted = int(box.height() * share * base_pixels / cap);
+	if (wanted <= base_pixels) return fitted;
+
+	/*
+	 * Shrunk toward the base to fit the width, and no further than the
+	 * base here: below it, fitted_font's floor and its reasons apply,
+	 * and its answer is what is left.
+	 */
+	QFont grown = base;
+	for (int pixels = wanted; pixels > base_pixels; pixels = int(pixels * 0.94)) {
+		grown.setPixelSize(pixels);
+		if (QFontMetrics(grown).horizontalAdvance(text) <= room) return grown;
+	}
+	return fitted;
+}
+
 /*
  * A modifier's state, drawn so that it cannot be mistaken (sec 6.2).
  *
@@ -140,7 +186,7 @@ void sk_key_cap::paint_modifier(int state) {
 	}
 
 	const QRect box = rect().adjusted(2, 1, -2, -1);
-	painter.setFont(fitted_font(font(), label, box.width()));
+	painter.setFont(label_font(font(), label, box.size()));
 	painter.setPen(ink);
 	painter.drawText(box, Qt::AlignCenter, label);
 }
@@ -154,14 +200,18 @@ void sk_key_cap::paintEvent(QPaintEvent *event) {
 
 	/*
 	 * The style draws it when nothing here has to: no second legend, no
-	 * ampersand for Qt to eat, and a label that fits. The last of those
-	 * is why this is measured rather than asked of the text alone -- it
-	 * is a property of the key's WIDTH, which changes with the screen.
+	 * ampersand for Qt to eat, a label that fits, and a key too small to
+	 * grow its label. The last two are why this is measured rather than
+	 * asked of the text alone -- they are properties of the key's SIZE,
+	 * which changes with the screen.
 	 */
+	const QRect box = rect().adjusted(2, 1, -2, -1);
 	const int room = rect().width() - 6;
 	const bool too_wide = QFontMetrics(font()).horizontalAdvance(text()) > room;
+	const QFont sized = label_font(font(), text(), box.size());
+	const bool grown = pixel_size(sized) > pixel_size(font());
 
-	if (!needs_own_paint(text(), m_hint) && !too_wide) {
+	if (!needs_own_paint(text(), m_hint) && !too_wide && !grown) {
 		/*
 		 * Nothing to add, so nothing is reimplemented: the overwhelming
 		 * majority of keys take the style's own drawing, and a cap with
@@ -198,6 +248,14 @@ void sk_key_cap::paintEvent(QPaintEvent *event) {
 	}
 
 	/*
+	 * Grown with the label, at less than the label's 0.68 of the base:
+	 * a hint at 0.68 of a grown label reaches into the corner of the
+	 * primary's descender. Never smaller than it was.
+	 */
+	const int hint_grown = int(pixel_size(sized) * 0.45);
+	if (hint_grown > pixel_size(hint_font)) hint_font.setPixelSize(hint_grown);
+
+	/*
 	 * Dimmed with ALPHA, and not with bssh_dim() from the colour scheme,
 	 * which scales a colour toward black.
 	 *
@@ -219,8 +277,6 @@ void sk_key_cap::paintEvent(QPaintEvent *event) {
 	QColor ink = option.palette.color(QPalette::ButtonText);
 	QColor faded = ink;
 	faded.setAlphaF(0.55);
-
-	const QRect box = rect().adjusted(2, 1, -2, -1);
 
 	painter.setFont(hint_font);
 	painter.setPen(faded);
@@ -249,7 +305,6 @@ void sk_key_cap::paintEvent(QPaintEvent *event) {
 	 * Shrunk to fit rather than elided, and elided only if shrinking to
 	 * the floor still is not enough.
 	 */
-	const QFont sized = fitted_font(font(), primary, box.width());
 	const QFontMetrics metrics(sized);
 	const QString drawn = metrics.horizontalAdvance(primary) > box.width()
 	        ? metrics.elidedText(primary, Qt::ElideRight, box.width())
