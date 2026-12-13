@@ -101,6 +101,7 @@ private slots:
 	void the_side_column_is_one_key_wide();
 	void the_full_pages_share_a_bottom_row_and_esc_top_left();
 	void a_label_grows_with_its_key_and_fits_it();
+	void render_readme_pictures();
 };
 
 void softkeys_test::a_tap_cycles_once_locked_off() {
@@ -633,6 +634,45 @@ void softkeys_test::a_label_grows_with_its_key_and_fits_it() {
 	                            .arg(q->width()).arg(q->height())
 	                            .arg(QFontInfo(drawn).pixelSize())
 	                            .arg(QFontInfo(q->font()).pixelSize())));
+}
+
+/*
+ * The README's pictures, made by `make screenshots` and skipped in every
+ * other run: SK_README_SHOTS names the directory they go in. A text
+ * field over the keyboard, as an application has it, at a phone's width
+ * with the compact keyboard and a tablet's with the full one.
+ */
+void softkeys_test::render_readme_pictures() {
+	const QString directory = qEnvironmentVariable("SK_README_SHOTS");
+	if (directory.isEmpty()) QSKIP("SK_README_SHOTS names no directory");
+
+	struct shot_t {
+		const char *file;
+		sk_catalog::style_t style;
+		QSize size;
+	};
+	const shot_t shots[] = {
+		{ "phone.png", sk_catalog::STYLE_COMPACT, QSize(412, 420) },
+		{ "tablet.png", sk_catalog::STYLE_FULL, QSize(960, 520) },
+	};
+	for (const shot_t &shot : shots) {
+		sk_focus_target target;
+		QWidget window;
+		QVBoxLayout *layout = new QVBoxLayout(&window);
+		layout->setContentsMargins(8, 8, 8, 0);
+		QLineEdit *edit = new QLineEdit(QStringLiteral("Undo, arrows and Ctrl, on a touch screen"));
+		layout->addWidget(edit);
+		layout->addStretch(1);
+		sk_keyboard *keyboard = new sk_keyboard(&target, &window);
+		keyboard->set_style(shot.style);
+		layout->addWidget(keyboard, 4);
+		window.resize(shot.size);
+		window.show();
+		QVERIFY(QTest::qWaitForWindowExposed(&window));
+		QCoreApplication::processEvents();
+		const QString path = directory + QLatin1Char('/') + QLatin1String(shot.file);
+		QVERIFY2(window.grab().save(path), qPrintable(path));
+	}
 }
 
 int main(int argc, char *argv[]) {

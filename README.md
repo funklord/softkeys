@@ -15,6 +15,14 @@ undo, redo, cut, copy, paste, select all, word jumps and Home and End.
 It types into any text field through ordinary Qt key events, so each
 widget does what it would do with a physical key.
 
+![The compact keyboard under a text field at a phone's width: a digit
+row, letters with their AltGr characters in each key's corner, and Ctrl,
+Alt, Esc, AltGr and Tab beside the space bar](doc/screenshot/phone.png)
+
+![The full keyboard at a tablet's width: Esc and F1 to F12 along the top,
+then a desktop keyboard's main block in its own
+proportions](doc/screenshot/tablet.png)
+
 It is compared here with what an application on a touch screen
 otherwise has:
 
@@ -57,6 +65,7 @@ input method installed for the whole system.
     fmake test
 
     make style      # the style gate
+    make screenshots  # the pictures above, from the current build
 
 An application built with qmake compiles softkeys in with
 `include(softkeys/softkeys.pri)`; one with a hand-written Makefile sets

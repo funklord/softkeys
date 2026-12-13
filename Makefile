@@ -5,6 +5,7 @@
 #   make test       build and run the tests (never built by plain make)
 #   make check-mk   build and run them again from softkeys.mk, without qmake
 #   make style      the style gate: whitespace, indentation, and the docs
+#   make screenshots  the README's pictures, into doc/screenshot/
 #   make hooks      install the commit-msg hook
 #   make clean      the build's own clean; veryclean removes the build trees
 #
@@ -52,6 +53,16 @@ tests-build: $(TEST_BUILD_DIR)/Makefile FORCE
 test: tests-build
 	@[ -x $(TEST_BIN) ] || { echo "test: no test binary at $(TEST_BIN)" >&2; exit 1; }
 	QT_QPA_PLATFORM=offscreen timeout $(TEST_TIMEOUT) ./$(TEST_BIN)
+
+# The README's pictures, from the test binary as it is built now: a phone's
+# compact keyboard and a tablet's full one, offscreen, at twice the size so
+# they stay sharp where a README is shown scaled down. Run when what they
+# show has changed, and commit the result; not part of `make test`.
+screenshots: tests-build
+	@[ -x $(TEST_BIN) ] || { echo "screenshots: no test binary at $(TEST_BIN)" >&2; exit 1; }
+	@mkdir -p doc/screenshot
+	SK_README_SHOTS=doc/screenshot QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=2 \
+	  timeout $(TEST_TIMEOUT) ./$(TEST_BIN) render_readme_pictures
 
 # The gate's own suite first, since a gate's pass means something only once
 # the gate is known to work; both are copied from ~/.claude/tool/.
@@ -133,5 +144,5 @@ veryclean: clean
 help:
 	@sed -n '/^# TARGETS/,/^#$$/p' $(firstword $(MAKEFILE_LIST)) | sed 's/^# \{0,1\}//'
 
-.PHONY: all tests-build test check-mk style hooks clean veryclean help FORCE
+.PHONY: all tests-build test check-mk screenshots style hooks clean veryclean help FORCE
 FORCE:
