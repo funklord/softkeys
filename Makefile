@@ -28,7 +28,11 @@ HEADERS = $(wildcard include/softkeys/*.h)
 
 all: $(LIB)
 
+# When qmake has to run again, a flag in the .pro may have moved, and qmake's
+# objects depend on their sources, not on the flags: so the objects built
+# under the old Makefile go first, by that Makefile's own clean.
 $(BUILD_DIR)/Makefile: softkeys.pro softkeys.pri
+	@if [ -f $@ ]; then $(MAKE) -C $(BUILD_DIR) clean; fi
 	mkdir -p $(BUILD_DIR)
 	cd $(BUILD_DIR) && $(QMAKE) ../softkeys.pro CONFIG+=release
 
@@ -36,6 +40,7 @@ $(LIB): $(BUILD_DIR)/Makefile $(SOURCES) $(HEADERS) FORCE
 	$(MAKE) -C $(BUILD_DIR)
 
 $(TEST_BUILD_DIR)/Makefile: test/test.pro softkeys.pri
+	@if [ -f $@ ]; then $(MAKE) -C $(TEST_BUILD_DIR) clean; fi
 	mkdir -p $(TEST_BUILD_DIR)
 	cd $(TEST_BUILD_DIR) && $(QMAKE) ../test/test.pro
 
