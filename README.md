@@ -1,9 +1,50 @@
 # softkeys
 
-An on-screen keyboard for Qt Widgets applications on touch screens, as a
-library the application embeds: compact, full-size and split keyboards,
-language layouts, two-finger modifier chords, and a strip of extra keys
-for use beside the system keyboard. Extracted from BeerSSH.
+A phone or tablet has no keyboard, so it draws one on the screen -- and
+the one it draws is made for writing messages. Arrow keys, Escape, Tab,
+Ctrl and the function keys are missing or a long press away, and moving
+the cursor, selecting, cutting, pasting and undoing are left to fiddly
+gestures on the text itself. For a terminal, a form full of fields or an
+editor, that is most of what the keys are for.
+
+softkeys is an on-screen keyboard that a Qt Widgets application builds
+into its own window, in place of the system's. It has the keys a real
+keyboard has, and the application chooses which pages it shows: a
+terminal gets Esc, Ctrl and F1 to F12, a form gets an editing page of
+undo, redo, cut, copy, paste, select all, word jumps and Home and End.
+It types into any text field through ordinary Qt key events, so each
+widget does what it would do with a physical key.
+
+It is compared here with what an application on a touch screen
+otherwise has:
+
+- **The system keyboard** (Gboard and its kind) is a separate program
+  in a window of its own, and the application cannot add a key to it.
+  softkeys is part of the application, so its keys are the ones the
+  application needs; a button over the window switches between the two,
+  and a key on softkeys switches back.
+- **A strip of extra keys above the system keyboard**, as terminal apps
+  add, gives a handful of keys and leaves modifiers awkward. softkeys has
+  that strip as well, for those who keep the system keyboard, and a whole
+  keyboard for those who do not.
+- **Qt Virtual Keyboard** is built on Qt Quick and draws in QML; softkeys
+  is plain Qt Widgets, compiled into the application from a `.pri` or a
+  Makefile fragment, with no QML runtime.
+- **Modifiers work three ways at once**: a tap arms one for the next
+  key, a second tap locks it, a third releases it, and a finger held on
+  it chords with the keys another finger presses, as on a physical
+  keyboard. The key draws its own state.
+- **Three shapes**: compact, sized for thumbs with digits on every page;
+  full, with a real keyboard's proportions; and split, the compact one
+  cut in two beside the content, chosen by itself on a short wide screen.
+  Each can be resized by dragging its edge, and keeps its size.
+- **About thirty language layouts**, Latin, Greek and Cyrillic among them,
+  taken from the X keyboard tables, with AltGr for a layout's third and
+  fourth characters rather than long presses.
+
+It came out of BeerSSH, an SSH client, where it was written for a
+terminal on a phone. It is a library an application embeds, not an
+input method installed for the whole system.
 
 `project.md` holds the design and the plan.
 
