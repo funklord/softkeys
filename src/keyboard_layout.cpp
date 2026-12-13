@@ -2043,23 +2043,20 @@ void append_all(QList<sk_key_t> &row, const QList<sk_key_t> &more) {
  * 6.25u for the wide key in the middle. Super and Menu are spacers --
  * libvterm has no encoding for either, so a button would do nothing.
  *
- * Built once for both pages, for the reason the compact keyboard's own
+ * The same row on both pages, for the reason the compact keyboard's own
  * bottom row gives: Ctrl, Alt and space must not move under a thumb when
- * the page button is pressed. The wide key differs because the pages do
- * -- space where you are typing, Esc where you are navigating -- and
- * that is the one deliberate difference between them.
+ * the page button is pressed. The keypad page once had Esc in the wide
+ * key -- space where you are typing, Esc where you are navigating -- and
+ * a thumb that knew where space was pressed Esc (the holder, through
+ * BeerSSH, 2026-12-12). Esc is top left on both pages instead.
  */
-QList<sk_key_t> full_bottom_row(bool keypad_page) {
+QList<sk_key_t> full_bottom_row() {
 	const int mod = 5;   /* 1.25u */
 	QList<sk_key_t> row;
 	row.append(modifier_key(QStringLiteral("Ctrl"), SK_MOD_CTRL, mod));
 	row.append(spacer(mod));
 	row.append(modifier_key(QStringLiteral("Alt"), SK_MOD_ALT, mod));
-	if (keypad_page) {
-		row.append(named_key(QStringLiteral("Esc"), Qt::Key_Escape, 25));
-	} else {
-		row.append(text_key(QStringLiteral("space"), U' ', 25));
-	}
+	row.append(text_key(QStringLiteral("space"), U' ', 25));
 	/*
 	 * The RIGHT Alt is AltGr, which is what it is on every keyboard that
 	 * has one -- no new key, no change to the row's arithmetic, and the
@@ -2137,7 +2134,7 @@ sk_group_t full_main_group() {
 	shift.append(modifier_key(QStringLiteral("Shift"), SK_MOD_SHIFT, 11));
 	group.rows.append(shift);
 
-	group.rows.append(full_bottom_row(false));
+	group.rows.append(full_bottom_row());
 
 	return group;
 }
@@ -2204,10 +2201,15 @@ sk_group_t full_keypad_group() {
 	const int gap = 5 * SK_FULL_UNIT;
 	const int trailing = SK_FULL_COLUMNS - nav - gap - pad;
 
-	/* PrtSc, ScrLk, Pause and NumLock: states and host keys, not wire
-	 * keys, so they hold their places and send nothing. */
+	/*
+	 * Esc where page one has it, top left and one key wide, so a hand
+	 * finds it in the same place on either page. PrtSc, ScrLk, Pause and
+	 * NumLock: states and host keys, not wire keys, so they hold their
+	 * places and send nothing.
+	 */
 	QList<sk_key_t> top;
-	top.append(spacer(nav));
+	top.append(named_key(QStringLiteral("Esc"), Qt::Key_Escape, SK_FULL_UNIT));
+	top.append(spacer(nav - SK_FULL_UNIT));
 	top.append(spacer(gap));
 	top.append(spacer(SK_FULL_UNIT));
 	top.append(keypad_key(QStringLiteral("/"), U'/'));
@@ -2265,11 +2267,11 @@ sk_group_t full_keypad_group() {
 
 	/*
 	 * The row that keeps the two pages the same height, and it is not
-	 * padding: Ctrl, Alt and Esc are what a terminal user reaches for
-	 * while they are over here, and sending them back to page one for
-	 * Ctrl-C would make this page useless.
+	 * padding: Ctrl and Alt are what a terminal user reaches for while
+	 * they are over here, and sending them back to page one for Ctrl-C
+	 * would make this page useless.
 	 */
-	group.rows.append(full_bottom_row(true));
+	group.rows.append(full_bottom_row());
 
 	return group;
 }

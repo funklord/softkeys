@@ -99,6 +99,7 @@ private slots:
 	void the_system_key_takes_the_settings_keys_place();
 	void the_switch_shows_over_a_field_while_the_panel_is_up();
 	void the_side_column_is_one_key_wide();
+	void the_full_pages_share_a_bottom_row_and_esc_top_left();
 };
 
 void softkeys_test::a_tap_cycles_once_locked_off() {
@@ -555,6 +556,33 @@ void softkeys_test::the_side_column_is_one_key_wide() {
 		QVERIFY2(qAbs(hide->width() - q->width()) <= 3,
 		          qPrintable(QStringLiteral("at %1: the column is %2 wide, a letter %3")
 		                             .arg(across).arg(hide->width()).arg(q->width())));
+	}
+}
+
+/*
+ * A thumb that knows where space is on one page of the full keyboard
+ * must find it there on the other: the keypad page once had Esc in the
+ * wide key (the holder, through BeerSSH, 2026-12-12). Esc is top left on
+ * both instead, so neither page loses it.
+ */
+void softkeys_test::the_full_pages_share_a_bottom_row_and_esc_top_left() {
+	const QList<sk_group_t> &pages = sk_catalog::instance().all(sk_catalog::STYLE_FULL);
+	QVERIFY(pages.size() >= 2);
+	auto describe = [](const QList<sk_key_t> &row) {
+		QStringList out;
+		for (const sk_key_t &key : row) {
+			out.append(QStringLiteral("%1/%2/%3/%4").arg(key.label).arg(int(key.kind))
+			                   .arg(key.value).arg(key.span));
+		}
+		return out;
+	};
+	const QStringList bottom = describe(pages.first().rows.last());
+	QVERIFY2(bottom.join(' ').contains(QStringLiteral("space/")), qPrintable(bottom.join(' ')));
+	for (const sk_group_t &page : pages) {
+		QCOMPARE(describe(page.rows.last()), bottom);
+		const sk_key_t &first = page.rows.first().first();
+		QVERIFY2(first.label == QStringLiteral("Esc") && first.value == Qt::Key_Escape,
+		         qPrintable(page.id + QStringLiteral(" starts with ") + first.label));
 	}
 }
 
