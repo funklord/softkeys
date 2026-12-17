@@ -108,7 +108,7 @@ QFont sk_key_cap::label_font(const QFont &base, const QString &text, const QSize
 	 */
 	const bool word = text.size() > 1;
 	const qreal share = word ? SK_LABEL_HEIGHT_SHARE * 0.6 : SK_LABEL_HEIGHT_SHARE;
-	const int room = word ? int(box.width() * 0.85) : box.width();
+	const int room = word ? int(box.width() * SK_WORD_WIDTH_SHARE) : box.width();
 	const int wanted = int(box.height() * share * base_pixels / cap);
 	if (wanted <= base_pixels) return fitted;
 
@@ -313,4 +313,51 @@ void sk_key_cap::paintEvent(QPaintEvent *event) {
 	painter.setFont(sized);
 	painter.setPen(ink);
 	painter.drawText(box, Qt::AlignCenter, drawn);
+}
+
+sk_side_button::sk_side_button(QWidget *parent) : QToolButton(parent) {}
+
+void sk_side_button::set_measure_key(QWidget *key) {
+	m_measure_key = key;
+	update();
+}
+
+void sk_side_button::paintEvent(QPaintEvent *) {
+	QStylePainter painter(this);
+	QStyleOptionToolButton option;
+	initStyleOption(&option);
+
+	const QString label = option.text;
+	option.text.clear();
+	painter.drawComplexControl(QStyle::CC_ToolButton, option);
+
+	const QRect box = rect().adjusted(2, 1, -2, -1);
+	const int height = qMin(box.height(), m_measure_key ? m_measure_key->height() - 2
+	                                                    : box.height());
+	painter.setPen(option.palette.color(QPalette::ButtonText));
+
+	/*
+	 * A key's word has two or three keys' width and this one has one, so
+	 * at a phone's width "123" came out barely larger than before. Where
+	 * the word does not fit across at a key's size and the button is tall
+	 * enough, its characters go one under another at that size.
+	 */
+	const QFont wanted = sk_key_cap::label_font(font(), label, QSize(QWIDGETSIZE_MAX, height));
+	const QFontMetrics metrics(wanted);
+	if (metrics.horizontalAdvance(label) > box.width() * sk_key_cap::SK_WORD_WIDTH_SHARE
+	            && metrics.height() * label.size() <= box.height()) {
+		QRect line(box.left(), box.center().y() - metrics.height() * int(label.size()) / 2,
+		           box.width(), metrics.height());
+		painter.setFont(wanted);
+		for (const QChar &character : label) {
+			painter.drawText(line, Qt::AlignCenter, QString(character));
+			line.translate(0, metrics.height());
+		}
+		return;
+	}
+
+	const QFont sized = sk_key_cap::label_font(font(), label, QSize(box.width(), height));
+	painter.setFont(sized);
+	painter.drawText(box, Qt::AlignCenter,
+	                 QFontMetrics(sized).elidedText(label, Qt::ElideRight, box.width()));
 }

@@ -2,6 +2,7 @@
 #define SK_KEY_CAP_H
 
 #include <QFont>
+#include <QPointer>
 #include <QString>
 #include <QToolButton>
 
@@ -141,6 +142,9 @@ public:
 	/* How far a capital reaches up a key's label box, at most. */
 	static constexpr qreal SK_LABEL_HEIGHT_SHARE = 0.42;
 
+	/* How much of the box's width a grown word may take. */
+	static constexpr qreal SK_WORD_WIDTH_SHARE = 0.85;
+
 protected:
 	void paintEvent(QPaintEvent *event) override;
 
@@ -148,6 +152,32 @@ private:
 	void paint_modifier(int state);
 
 	QString m_hint;
+};
+
+/*
+ * A button beside the keys that carries a word: the page button and the
+ * script toggle. Its label is sized as the same word on a key would be.
+ *
+ * Not an sk_key_cap, because findChildren<sk_key_cap *> means the keys and
+ * nothing else, here and in the applications' tests.
+ */
+class sk_side_button : public QToolButton {
+public:
+	explicit sk_side_button(QWidget *parent = nullptr);
+
+	/*
+	 * A key of the page shown. The label takes its height from this key
+	 * rather than from the button: the page button has the column's
+	 * stretch, so it is several keys tall, and grown to its own height its
+	 * label out-shouted the letters. With no key it uses its own height.
+	 */
+	void set_measure_key(QWidget *key);
+
+protected:
+	void paintEvent(QPaintEvent *event) override;
+
+private:
+	QPointer<QWidget> m_measure_key;
 };
 
 #endif /* SK_KEY_CAP_H */

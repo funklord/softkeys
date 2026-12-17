@@ -7,3 +7,4 @@ moc_*
 .fmake/
 /softkeys-tests
 /build-mk/
+/.claude/go.md

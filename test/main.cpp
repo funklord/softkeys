@@ -101,6 +101,7 @@ private slots:
 	void the_side_column_is_one_key_wide();
 	void the_full_pages_share_a_bottom_row_and_esc_top_left();
 	void a_label_grows_with_its_key_and_fits_it();
+	void the_page_button_is_lettered_like_a_key();
 	void render_readme_pictures();
 };
 
@@ -634,6 +635,60 @@ void softkeys_test::a_label_grows_with_its_key_and_fits_it() {
 	                            .arg(q->width()).arg(q->height())
 	                            .arg(QFontInfo(drawn).pixelSize())
 	                            .arg(QFontInfo(q->font()).pixelSize())));
+}
+
+/*
+ * The page button's label is drawn at the size a word on a key is: it kept
+ * the desktop's text size when the keys' labels grew. Measured in the
+ * picture, since what was wrong is what was drawn. Not larger either,
+ * though the button is several keys tall.
+ */
+void softkeys_test::the_page_button_is_lettered_like_a_key() {
+	/*
+	 * The tallest unbroken run of rows with ink, so that characters one
+	 * under another count one at a time. Each row against its own left
+	 * edge, the style's fill being a gradient.
+	 */
+	const auto ink_height = [](QWidget *button) {
+		const QImage image = button->grab().toImage();
+		int run = 0, tallest = 0;
+		for (int y = 5; y < image.height() - 5; ++y) {
+			const int ground = qGray(image.pixel(5, y));
+			bool inked = false;
+			for (int x = 6; x < image.width() - 5 && !inked; ++x) {
+				inked = qAbs(qGray(image.pixel(x, y)) - ground) >= 70;
+			}
+			run = inked ? run + 1 : 0;
+			tallest = qMax(tallest, run);
+		}
+		return tallest;
+	};
+
+	struct shape_t {
+		sk_catalog::style_t style;
+		QSize size;
+	};
+	for (const shape_t &shape : { shape_t{ sk_catalog::STYLE_COMPACT, QSize(412, 420) },
+	                              shape_t{ sk_catalog::STYLE_COMPACT, QSize(700, 420) },
+	                              shape_t{ sk_catalog::STYLE_FULL, QSize(960, 420) } }) {
+		recording_target target;
+		sk_keyboard keyboard(&target);
+		keyboard.set_style(shape.style);
+		keyboard.resize(shape.size);
+		keyboard.show();
+		QVERIFY(QTest::qWaitForWindowExposed(&keyboard));
+		QCoreApplication::processEvents();
+
+		QAbstractButton *ctrl = button_labelled(keyboard, QStringLiteral("Ctrl"));
+		QVERIFY(ctrl);
+		const int page = ink_height(keyboard.group_button());
+		const int word = ink_height(ctrl);
+		const QString seen = QStringLiteral("at %1 wide: page %2, Ctrl %3, a capital in the widget's font %4")
+		                             .arg(shape.size.width()).arg(page).arg(word)
+		                             .arg(QFontMetrics(keyboard.font()).capHeight());
+		QVERIFY2(word > QFontMetrics(keyboard.font()).capHeight(), qPrintable(seen));
+		QVERIFY2(qAbs(page - word) <= 3, qPrintable(seen));
+	}
 }
 
 /*

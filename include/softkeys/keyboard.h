@@ -6,9 +6,8 @@
 #include <QStringList>
 #include <QWidget>
 
+#include "softkeys/key_cap.h"
 #include "softkeys/key_row_layout.h"
-
-class sk_key_cap;
 #include "softkeys/keyboard_layout.h"
 
 class QAbstractButton;
@@ -215,7 +214,7 @@ private:
 	QWidget *m_half_keys[2] = { nullptr, nullptr };
 	QWidget *m_half_headers[2] = { nullptr, nullptr };
 	QGridLayout *m_half_grids[2] = { nullptr, nullptr };
-	QAbstractButton *m_group_button;
+	sk_side_button *m_group_button;
 
 	/*
 	 * In the SIDE COLUMN rather than on a page, and that is the whole
@@ -235,7 +234,7 @@ private:
 	 */
 	QAbstractButton *m_settings_button;
 	QAbstractButton *m_hide_button;
-	QAbstractButton *m_script_button;
+	sk_side_button *m_script_button;
 	QAbstractButton *m_system_button;
 	QStringList m_pages;
 

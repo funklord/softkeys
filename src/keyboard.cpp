@@ -249,7 +249,7 @@ sk_keyboard::sk_keyboard(sk_target *target, QWidget *parent)
 	 * and hide here, and it means the script can be changed from the
 	 * numbers page without going back to the letters first.
 	 */
-	m_script_button = new QToolButton(this);
+	m_script_button = new sk_side_button(this);
 	m_script_button->setObjectName(QStringLiteral("keyboard-script"));
 	m_script_button->setFocusPolicy(Qt::NoFocus);
 	m_script_button->setMinimumWidth(SK_KEY_MIN_WIDTH_DP);
@@ -262,7 +262,7 @@ sk_keyboard::sk_keyboard(sk_target *target, QWidget *parent)
 		rebuild_keys();
 	});
 
-	m_group_button = new QToolButton(this);
+	m_group_button = new sk_side_button(this);
 	m_group_button->setFocusPolicy(Qt::NoFocus);
 	m_group_button->setMinimumWidth(SK_KEY_MIN_WIDTH_DP);
 	/*
@@ -587,6 +587,12 @@ void sk_keyboard::rebuild() {
 	for (int c = group.columns; c < SK_KEYBOARD_MAX_COLUMNS; ++c) {
 		m_grid->setColumnStretch(c, 0);
 	}
+
+	/* Any key will do: a page's rows are one height. */
+	QWidget *const page = m_style == sk_catalog::STYLE_SPLIT ? m_half_keys[1] : m_keys;
+	QWidget *const key = page->findChild<sk_key_cap *>();
+	m_group_button->set_measure_key(key);
+	m_script_button->set_measure_key(key);
 
 	/* New keys are made at the default height; give them the chosen one. */
 	apply_bottom_height();

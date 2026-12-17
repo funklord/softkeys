@@ -182,6 +182,22 @@ style, so `needs_own_paint` keeps its meaning and BeerSSH's test of it
 holds. No consumer knob: BeerSSH sets no font and takes what this does.
 `a_label_grows_with_its_key_and_fits_it` fails with the growth taken out.
 
+**The page button's label is sized like a word on a key, and stacked where
+it does not fit across (2026-12-17).** The page button and the script toggle
+were plain `QToolButton`s and kept the desktop's text size when the keys'
+labels grew. They are `sk_side_button` now: the label's height comes from a
+key of the page shown, since the page button is several keys tall and its own
+height made the label the largest on the keyboard. That alone did nothing at
+412dp, where the column is 33dp wide and the width held "123" at 10px beside
+Ctrl's 18, and giving up the side margin still left it at 10. So where the
+word does not fit, its characters go one under another, which the tall button
+has room for. Rejected: turning the word on its side, which is slower to read
+than upright characters. The script toggle is one key tall and so never
+stacks. Not an `sk_key_cap`, because `findChildren<sk_key_cap *>` means the
+keys alone, in BeerSSH's tests as in these.
+`the_page_button_is_lettered_like_a_key` measures the drawn ink at 412, 700
+and 960, and fails without the key's height and without the stacking.
+
 ## 7. Open
 
 - **Application shortcuts are not reached from the keyboard.** The focus
