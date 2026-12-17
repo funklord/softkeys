@@ -182,7 +182,8 @@ sk_keyboard::sk_keyboard(sk_target *target, QWidget *parent)
 	 * from the numpad and not only from the letters.
 	 *
 	 * The page button keeps the stretch, so it stays the big one: it is
-	 * pressed constantly and the other two are not.
+	 * pressed constantly and the other two are not. The script toggle
+	 * shares it where a layout has one.
 	 *
 	 * One key wide (fit_side_column), not the 48dp touch target it was:
 	 * on a 320dp phone that took 15% of the row while each letter got
@@ -254,8 +255,13 @@ sk_keyboard::sk_keyboard(sk_target *target, QWidget *parent)
 	m_script_button->setFocusPolicy(Qt::NoFocus);
 	m_script_button->setMinimumWidth(SK_KEY_MIN_WIDTH_DP);
 	m_script_button->setMinimumHeight(SK_TOUCH_TARGET_DP);
-	m_script_button->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-	side->addWidget(m_script_button, 0);
+	/*
+	 * Half the stretch, with the page button: at one key's height its
+	 * "abc" had no room to stack at a phone's width and stayed small.
+	 * Hidden, as under every Latin layout, it takes none of it.
+	 */
+	m_script_button->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+	side->addWidget(m_script_button, 1);
 
 	connect(m_script_button, &QAbstractButton::clicked, this, [this] {
 		sk_set_latin_mode(!sk_latin_mode());

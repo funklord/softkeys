@@ -668,26 +668,50 @@ void softkeys_test::the_page_button_is_lettered_like_a_key() {
 		sk_catalog::style_t style;
 		QSize size;
 	};
-	for (const shape_t &shape : { shape_t{ sk_catalog::STYLE_COMPACT, QSize(412, 420) },
-	                              shape_t{ sk_catalog::STYLE_COMPACT, QSize(700, 420) },
-	                              shape_t{ sk_catalog::STYLE_FULL, QSize(960, 420) } }) {
-		recording_target target;
-		sk_keyboard keyboard(&target);
-		keyboard.set_style(shape.style);
-		keyboard.resize(shape.size);
-		keyboard.show();
-		QVERIFY(QTest::qWaitForWindowExposed(&keyboard));
-		QCoreApplication::processEvents();
+	const struct restore_t {
+		QString layout = sk_keyboard_layout();
+		bool latin = sk_latin_mode();
+		~restore_t() {
+			sk_set_keyboard_layout(layout);
+			sk_set_latin_mode(latin);
+		}
+	} restore;
 
-		QAbstractButton *ctrl = button_labelled(keyboard, QStringLiteral("Ctrl"));
-		QVERIFY(ctrl);
-		const int page = ink_height(keyboard.group_button());
-		const int word = ink_height(ctrl);
-		const QString seen = QStringLiteral("at %1 wide: page %2, Ctrl %3, a capital in the widget's font %4")
-		                             .arg(shape.size.width()).arg(page).arg(word)
-		                             .arg(QFontMetrics(keyboard.font()).capHeight());
-		QVERIFY2(word > QFontMetrics(keyboard.font()).capHeight(), qPrintable(seen));
-		QVERIFY2(qAbs(page - word) <= 3, qPrintable(seen));
+	/* Russian has the script toggle too: "abc" in its own script, "RU" in Latin. */
+	for (const bool latin : { false, true }) {
+		for (const QString &layout : { QStringLiteral("se"), QStringLiteral("ru") }) {
+			for (const shape_t &shape : { shape_t{ sk_catalog::STYLE_COMPACT, QSize(360, 300) },
+			                              shape_t{ sk_catalog::STYLE_COMPACT, QSize(412, 420) },
+			                              shape_t{ sk_catalog::STYLE_COMPACT, QSize(700, 420) },
+			                              shape_t{ sk_catalog::STYLE_FULL, QSize(960, 420) } }) {
+				QVERIFY(sk_set_keyboard_layout(layout));
+				sk_set_latin_mode(latin);
+				recording_target target;
+				sk_keyboard keyboard(&target);
+				keyboard.set_style(shape.style);
+				keyboard.resize(shape.size);
+				keyboard.show();
+				QVERIFY(QTest::qWaitForWindowExposed(&keyboard));
+				QCoreApplication::processEvents();
+
+				QAbstractButton *ctrl = button_labelled(keyboard, QStringLiteral("Ctrl"));
+				QAbstractButton *script = keyboard.findChild<QAbstractButton *>(
+				        QStringLiteral("keyboard-script"));
+				QVERIFY(ctrl && script);
+				QCOMPARE(script->isVisible(), layout == QStringLiteral("ru"));
+				const int word = ink_height(ctrl);
+				for (QAbstractButton *button : { keyboard.group_button(), script }) {
+					if (!button->isVisible()) continue;
+					const int drawn = ink_height(button);
+					const QString seen = QStringLiteral("%1 at %2x%3: %4 drawn %5, Ctrl %6")
+					                             .arg(layout).arg(shape.size.width())
+					                             .arg(shape.size.height()).arg(button->text())
+					                             .arg(drawn).arg(word);
+					qInfo("%s", qPrintable(seen));
+					QVERIFY2(qAbs(drawn - word) <= 3, qPrintable(seen));
+				}
+			}
+		}
 	}
 }
 

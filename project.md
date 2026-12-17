@@ -192,11 +192,14 @@ height made the label the largest on the keyboard. That alone did nothing at
 Ctrl's 18, and giving up the side margin still left it at 10. So where the
 word does not fit, its characters go one under another, which the tall button
 has room for. Rejected: turning the word on its side, which is slower to read
-than upright characters. The script toggle is one key tall and so never
-stacks. Not an `sk_key_cap`, because `findChildren<sk_key_cap *>` means the
+than upright characters. The script toggle was one key tall, with
+no room to stack, and its "abc" stayed at 10px; where a layout has one it now
+shares the page button's stretch, half each, which holds three characters
+down to 48dp keys. Not an `sk_key_cap`, because `findChildren<sk_key_cap *>` means the
 keys alone, in BeerSSH's tests as in these.
-`the_page_button_is_lettered_like_a_key` measures the drawn ink at 412, 700
-and 960, and fails without the key's height and without the stacking.
+`the_page_button_is_lettered_like_a_key` measures both buttons' drawn ink
+from 360 to 960 wide, in Swedish and Russian, and fails without the key's
+height, without the stacking, and with the toggle one key tall.
 
 ## 7. Open
 
