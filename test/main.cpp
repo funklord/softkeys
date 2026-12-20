@@ -925,6 +925,27 @@ void softkeys_test::the_switch_shows_over_a_field_while_the_panel_is_up() {
 	QVERIFY(toggle.geometry().left() > window.width() / 2);
 	QVERIFY(!toggle.geometry().intersects(top->geometry()));
 
+	/*
+	 * Android with Qt's own manifest: the window keeps its height, and
+	 * only the keyboard's own rectangle says where it is.
+	 */
+	const int keyboard_top = 350;
+	toggle.set_panel_top_probe([&] { return window.mapToGlobal(QPoint(0, keyboard_top)).y(); });
+	QCOMPARE(toggle.geometry().bottom(), keyboard_top - 1 - 4);
+	QVERIFY(toggle.geometry().left() < window.width() / 2);
+
+	/* A field the window's width, panned to just above it: the switch over that. */
+	top->setGeometry(0, keyboard_top - 42, window.width(), 40);
+	toggle.refresh();
+	QVERIFY(!toggle.geometry().intersects(top->geometry()));
+	QVERIFY(toggle.geometry().bottom() < top->geometry().top());
+
+	/* One that fills the room leaves nowhere else: a corner of it. */
+	top->setGeometry(0, 0, window.width(), keyboard_top);
+	toggle.refresh();
+	QVERIFY(toggle.isVisible());
+	QCOMPARE(toggle.geometry().bottom(), keyboard_top - 1 - 4);
+
 	toggle.set_offered(false);
 	QVERIFY(!toggle.isVisible());
 }

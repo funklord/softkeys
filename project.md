@@ -139,7 +139,11 @@ key on this one switches back.
    with fields adds its own line, and one without gets the system keyboard.
    Compact by default, since the full keyboard has no editing page. BeerSSH
    keeps its own, whose rule for what is a form is particular to it.
-   Not yet seen on a phone.
+   Seen on the API 36 emulator, 2026-12-20, in a program of one scroll area
+   and Qt's own manifest: both ways of switching, the hide key, a low field
+   scrolled into view, a button clicked as the keyboard left, a spin box, a
+   turn on its side, and a `QInputDialog` with the system keyboard. Not yet
+   on a phone in the hand.
 6. **fuzznet adopts it**, arranged with whichever session is working there
    (its inbox, `.git/cc-inbox/`), since that tree is in active use.
 
@@ -232,6 +236,16 @@ call into the map, and seeing each shortcut fire twice.
 `the_applications_shortcuts_fire_and_the_fields_do_not` holds it. One real
 fault came with it: the armed modifiers were spent after the key was sent, so
 a shortcut that opened a dialog ran with Ctrl still armed.
+
+**The switch was behind the system keyboard wherever an application has Qt's
+own manifest (2026-12-20).** It was placed in the room the window's margins
+leave, which is right under `adjustResize`, BeerSSH's choice. Without that
+line the window keeps its height and margins and Android pans it, and nobody
+could have found softkeys. It now stays above the top of
+`QInputMethod::keyboardRectangle()` too, which on Android is in device pixels
+and already counts the pan. Panned, the field being typed in sits just above
+the keyboard and is as wide as the window, so both corners covered it; the
+switch goes above such a field.
 
 ## 7. Open
 

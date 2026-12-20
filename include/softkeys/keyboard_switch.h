@@ -19,7 +19,8 @@
  * where that keyboard goes and how to keep the system's down.
  *
  * Moved to the bottom-right when the focused field is under the
- * bottom-left, so it never covers what is being typed into.
+ * bottom-left, and above the field when it is under both, so that it
+ * covers what is being typed into only where that fills the window.
  */
 class sk_keyboard_switch : public QToolButton {
 	Q_OBJECT
@@ -37,6 +38,12 @@ public:
 	 */
 	void set_panel_probe(std::function<bool()> probe);
 
+	/*
+	 * Where the system keyboard's top edge is, in the screen's dp, or -1
+	 * for not known. QInputMethod answers by default, as above.
+	 */
+	void set_panel_top_probe(std::function<int()> probe);
+
 	/* Show or hide, and place, from the state now; signals call it too. */
 	void refresh();
 
@@ -52,6 +59,7 @@ private:
 	QWidget *m_window;
 	bool m_offered = false;
 	std::function<bool()> m_panel_probe;
+	std::function<int()> m_top_probe;
 };
 
 #endif /* SK_KEYBOARD_SWITCH_H */
