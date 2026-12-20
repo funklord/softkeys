@@ -7,8 +7,8 @@ sk_resize_grip::sk_resize_grip(Qt::Orientation drags, QWidget *parent)
     : QWidget(parent),
       m_drags(drags) {
 	setObjectName(QStringLiteral("keyboard-grip"));
-	setAccessibleName(QStringLiteral("Resize the keyboard"));
-	setToolTip(QStringLiteral("Drag to resize the keyboard"));
+	setAccessibleName(tr("Resize the keyboard"));
+	setToolTip(tr("Drag to resize the keyboard"));
 	setCursor(drags == Qt::Horizontal ? Qt::SizeHorCursor : Qt::SizeVerCursor);
 
 	if (drags == Qt::Horizontal) {

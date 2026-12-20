@@ -13,8 +13,8 @@ sk_keyboard_switch::sk_keyboard_switch(QWidget *window)
     : QToolButton(window),
       m_window(window) {
 	setObjectName(QStringLiteral("keyboard-switch"));
-	setAccessibleName(QStringLiteral("Switch keyboard"));
-	setToolTip(QStringLiteral("Switch keyboard"));
+	setAccessibleName(tr("Switch keyboard"));
+	setToolTip(tr("Switch keyboard"));
 
 	/* The field being typed into keeps the focus while this is pressed. */
 	setFocusPolicy(Qt::NoFocus);

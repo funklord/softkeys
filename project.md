@@ -119,7 +119,28 @@ key on this one switches back.
    application with a terminal's keyboard and a form's wants both, and the
    catalog's list is one per application. BeerSSH is the first to use it,
    in its forms, by the holder's choice.
-5. **fuzznet adopts it**, arranged with whichever session is working there
+5. **One widget for an ordinary window.** [2026-12-20] `sk_form_keyboard`,
+   added to a window's layout, is the keyboard, its target, the switch and
+   when each shows. BeerSSH had written that twice, in its main window and
+   in its password prompt, and every next consumer would have met the same
+   traps; they are handled here once:
+   - the system keyboard is kept down by `QApplication::autoSipEnabled`, off
+     only while a window with a form keyboard is the active one;
+   - **showing and hiding wait for the finger to lift.** The focus moves at
+     the press, so a button that takes it would slide down by the keyboard's
+     height and never be clicked. BeerSSH's prompt avoided it by giving its
+     buttons no focus, which every application would have had to know;
+   - an open combo box list or context menu is not a field left;
+   - the field, and the line being typed on, are scrolled back into view;
+   - the keyboard goes before the target it types into.
+   The choice of keyboard is one per application, so a dialog follows its
+   window. **Rejected: one object serving every window by itself**, dialogs
+   included, since it would have to alter layouts it does not own; a dialog
+   with fields adds its own line, and one without gets the system keyboard.
+   Compact by default, since the full keyboard has no editing page. BeerSSH
+   keeps its own, whose rule for what is a form is particular to it.
+   Not yet seen on a phone.
+6. **fuzznet adopts it**, arranged with whichever session is working there
    (its inbox, `.git/cc-inbox/`), since that tree is in active use.
 
 ## 6. Findings

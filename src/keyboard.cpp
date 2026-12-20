@@ -207,8 +207,8 @@ sk_keyboard::sk_keyboard(sk_target *target, QWidget *parent)
 	 * dropped -- the same trap the AltGr hint had, where what is drawn
 	 * and what is announced are two different things.
 	 */
-	m_settings_button->setAccessibleName(QStringLiteral("Settings"));
-	m_settings_button->setToolTip(QStringLiteral("Settings"));
+	m_settings_button->setAccessibleName(tr("Settings"));
+	m_settings_button->setToolTip(tr("Settings"));
 	m_settings_button->setFocusPolicy(Qt::NoFocus);
 	m_settings_button->setMinimumWidth(SK_KEY_MIN_WIDTH_DP);
 	m_settings_button->setMinimumHeight(SK_TOUCH_TARGET_DP);
@@ -225,8 +225,8 @@ sk_keyboard::sk_keyboard(sk_target *target, QWidget *parent)
 	 */
 	m_system_button = new QToolButton(this);
 	m_system_button->setObjectName(QStringLiteral("keyboard-system"));
-	m_system_button->setAccessibleName(QStringLiteral("System keyboard"));
-	m_system_button->setToolTip(QStringLiteral("System keyboard"));
+	m_system_button->setAccessibleName(tr("System keyboard"));
+	m_system_button->setToolTip(tr("System keyboard"));
 	m_system_button->setFocusPolicy(Qt::NoFocus);
 	m_system_button->setMinimumWidth(SK_KEY_MIN_WIDTH_DP);
 	m_system_button->setMinimumHeight(SK_TOUCH_TARGET_DP);
@@ -281,8 +281,8 @@ sk_keyboard::sk_keyboard(sk_target *target, QWidget *parent)
 
 	m_hide_button = new QToolButton(this);
 	m_hide_button->setObjectName(QStringLiteral("keyboard-hide"));
-	m_hide_button->setAccessibleName(QStringLiteral("Hide the keyboard"));
-	m_hide_button->setToolTip(QStringLiteral("Hide the keyboard"));
+	m_hide_button->setAccessibleName(tr("Hide the keyboard"));
+	m_hide_button->setToolTip(tr("Hide the keyboard"));
 	m_hide_button->setFocusPolicy(Qt::NoFocus);
 	m_hide_button->setMinimumWidth(SK_KEY_MIN_WIDTH_DP);
 	m_hide_button->setMinimumHeight(SK_TOUCH_TARGET_DP);
@@ -384,6 +384,16 @@ void sk_keyboard::set_group(int index) {
 
 	m_group = wanted;
 	rebuild();
+}
+
+bool sk_keyboard::show_page(const QString &id) {
+	const QList<sk_group_t> groups = walked_groups();
+	for (int i = 0; i < groups.size(); ++i) {
+		if (groups.at(i).id != id) continue;
+		set_group(i);
+		return true;
+	}
+	return false;
 }
 
 sk_key_cap *sk_keyboard::make_button(const QString &label, QWidget *parent) {
@@ -933,8 +943,8 @@ void sk_keyboard::refresh_script_button() {
 	m_script_button->setText(latin ? id.toUpper() : QStringLiteral("abc"));
 
 	const QString says = latin
-	        ? QStringLiteral("Switch to %1 letters").arg(named)
-	        : QStringLiteral("Switch to Latin letters");
+	        ? tr("Switch to %1 letters").arg(named)
+	        : tr("Switch to Latin letters");
 	m_script_button->setAccessibleName(says);
 	m_script_button->setToolTip(says);
 }

@@ -2,17 +2,21 @@
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
+#include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPointer>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSignalSpy>
+#include <QSpinBox>
 #include <QVBoxLayout>
 #include <QtTest>
 
 #include "softkeys/focus_target.h"
+#include "softkeys/form_keyboard.h"
 #include "softkeys/key_cap.h"
 #include "softkeys/keyboard.h"
 #include "softkeys/keyboard_layout.h"
@@ -71,6 +75,33 @@ struct pages_restored {
 	~pages_restored() { sk_set_compact_pages(saved); }
 };
 
+/* The choice of keyboard is the application's, so every test gives it back. */
+struct choice_restored {
+	~choice_restored() { sk_form_keyboard::set_in_use(false); }
+};
+
+/* A phone's window: what a test puts in `column`, and the keyboard under it. */
+struct form_window {
+	QWidget window;
+	QVBoxLayout *column = new QVBoxLayout;
+	sk_form_keyboard *form = nullptr;
+
+	explicit form_window(const QSize &size = QSize(400, 700)) {
+		QVBoxLayout *outer = new QVBoxLayout(&window);
+		outer->setContentsMargins(0, 0, 0, 0);
+		outer->addLayout(column, 1);
+		form = new sk_form_keyboard(&window);
+		outer->addWidget(form);
+		window.resize(size);
+	}
+
+	bool show() {
+		window.show();
+		window.activateWindow();
+		return QTest::qWaitForWindowActive(&window);
+	}
+};
+
 /* A line edit in a window that is active, so it holds the focus. */
 bool focus_on(QLineEdit &edit) {
 	edit.show();
@@ -94,6 +125,12 @@ private slots:
 	void ctrl_over_a_letter_is_the_widgets_binding();
 	void a_named_key_carries_the_text_a_keyboard_would();
 	void the_applications_shortcuts_fire_and_the_fields_do_not();
+	void a_form_gets_its_keyboard_from_one_widget();
+	void a_form_keyboard_serves_every_kind_of_field();
+	void a_button_pressed_under_the_form_keyboard_is_clicked();
+	void a_field_the_form_keyboard_covered_is_scrolled_back();
+	void the_system_keyboard_stays_down_only_where_softkeys_is();
+	void a_form_keyboard_leaves_room_on_a_phone_on_its_side();
 	void the_editing_page_cuts_pastes_undoes_and_selects();
 	void pages_are_the_applications_choice();
 	void a_half_header_sits_above_the_keys_and_survives_a_rebuild();
@@ -347,6 +384,292 @@ void softkeys_test::the_applications_shortcuts_fire_and_the_fields_do_not() {
 	target.text(QStringLiteral("s"));
 	QCOMPARE(saved, 2);
 	QCOMPARE(armed, int(SK_MOD_NONE));
+}
+
+/*
+ * One widget in the layout: the keyboard comes with the focus of a field
+ * once it is the one in use, types there, and goes by its own keys.
+ */
+void softkeys_test::a_form_gets_its_keyboard_from_one_widget() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	QPushButton *button = new QPushButton(QStringLiteral("not a field"));
+	button->setFocusPolicy(Qt::StrongFocus);
+	phone.column->addWidget(edit);
+	phone.column->addStretch(1);
+	phone.column->addWidget(button);
+	QVERIFY(phone.show());
+	sk_form_keyboard *form = phone.form;
+	edit->setFocus();
+
+	/* The system's to begin with: ours takes no room, and the switch is offered. */
+	QVERIFY(!form->isVisible());
+	QVERIFY(form->switch_button()->offered());
+
+	QSignalSpy changed(form, &sk_form_keyboard::in_use_changed);
+	emit form->switch_button()->switch_requested();
+	QCOMPARE(changed.count(), 1);
+	QVERIFY(sk_form_keyboard::in_use());
+	QVERIFY(form->isVisible());
+	QVERIFY(!form->switch_button()->offered());
+	QTRY_COMPARE(form->geometry().bottom(), phone.window.rect().bottom());
+	QCOMPARE(form->width(), phone.window.width());
+	QVERIFY(button->geometry().bottom() < form->geometry().top());
+
+	button_labelled(*form, QStringLiteral("q"))->click();
+	QCOMPARE(edit->text(), QStringLiteral("q"));
+
+	button->setFocus();
+	QVERIFY(!form->isVisible());
+	edit->setFocus();
+	QVERIFY(form->isVisible());
+
+	/* Read only takes no typing, so it gets no keyboard. */
+	edit->setReadOnly(true);
+	button->setFocus();
+	edit->setFocus();
+	QVERIFY(!form->isVisible());
+	edit->setReadOnly(false);
+	button->setFocus();
+	edit->setFocus();
+	QVERIFY(form->isVisible());
+
+	/* The hide key leaves the field, and so does Back. */
+	form->findChild<QAbstractButton *>(QStringLiteral("keyboard-hide"))->click();
+	QVERIFY(!form->isVisible());
+	QVERIFY(!edit->hasFocus());
+	QVERIFY(!form->dismiss());
+	edit->setFocus();
+	QVERIFY(form->isVisible());
+	QVERIFY(form->dismiss());
+	QVERIFY(!form->isVisible());
+
+	edit->setFocus();
+	form->keyboard()->system_button()->click();
+	QVERIFY(!form->isVisible());
+	QVERIFY(!sk_form_keyboard::in_use());
+	QVERIFY(edit->hasFocus());
+	QCOMPARE(changed.count(), 2);
+}
+
+/*
+ * The fields Qt makes out of others -- a spin box, an editable combo box --
+ * and the page each opens on. A combo box's list takes the focus while it
+ * is open, which is not leaving the field.
+ */
+void softkeys_test::a_form_keyboard_serves_every_kind_of_field() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *line = new QLineEdit;
+	QSpinBox *spin = new QSpinBox;
+	QComboBox *combo = new QComboBox;
+	combo->setEditable(true);
+	combo->addItems({ QStringLiteral("one"), QStringLiteral("two") });
+	QComboBox *fixed = new QComboBox;
+	fixed->addItem(QStringLiteral("not a field"));
+	fixed->setFocusPolicy(Qt::StrongFocus);
+	QPlainTextEdit *text = new QPlainTextEdit;
+	for (QWidget *each : std::initializer_list<QWidget *>{ line, spin, combo, fixed, text }) {
+		phone.column->addWidget(each);
+	}
+	QVERIFY(phone.show());
+	sk_form_keyboard *form = phone.form;
+	sk_form_keyboard::set_in_use(true);
+
+	line->setFocus();
+	QVERIFY(form->isVisible());
+	QCOMPARE(form->keyboard()->group_id(), QStringLiteral("letters"));
+
+	/* A number, and then not one. */
+	spin->setFocus();
+	spin->selectAll();
+	QVERIFY(form->isVisible());
+	QCOMPARE(form->keyboard()->group_id(), QStringLiteral("numbers"));
+	button_labelled(*form, QStringLiteral("7"))->click();
+	QCOMPARE(spin->value(), 7);
+	text->setFocus();
+	QCOMPARE(form->keyboard()->group_id(), QStringLiteral("letters"));
+	button_labelled(*form, QStringLiteral("q"))->click();
+	QCOMPARE(text->toPlainText(), QStringLiteral("q"));
+
+	/* The page the user turned to stays from one such field to the next. */
+	QVERIFY(form->keyboard()->show_page(QStringLiteral("editing")));
+	line->setFocus();
+	QCOMPARE(form->keyboard()->group_id(), QStringLiteral("editing"));
+
+	combo->setFocus();
+	QVERIFY(form->isVisible());
+	combo->showPopup();
+	QVERIFY(QApplication::activePopupWidget());
+	QCoreApplication::processEvents();
+	QVERIFY(form->isVisible());
+	combo->hidePopup();
+	QTRY_VERIFY(!QApplication::activePopupWidget());
+	QCoreApplication::processEvents();
+	QVERIFY(form->isVisible());
+
+	fixed->setFocus();
+	QVERIFY(!form->isVisible());
+}
+
+/*
+ * A button that takes the focus ends the typing at the press. Were the
+ * keyboard gone at once, the button would have moved by the release and
+ * never be clicked. Through the window, where Qt keeps the pressed state.
+ */
+void softkeys_test::a_button_pressed_under_the_form_keyboard_is_clicked() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	QPushButton *save = new QPushButton(QStringLiteral("Save"));
+	save->setFocusPolicy(Qt::StrongFocus);
+	phone.column->addWidget(edit);
+	phone.column->addStretch(1);
+	phone.column->addWidget(save);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QTRY_VERIFY(save->geometry().bottom() < phone.form->geometry().top());
+
+	QSignalSpy saved(save, &QAbstractButton::clicked);
+	const QPoint at = save->mapTo(&phone.window, save->rect().center());
+	QWindow *handle = phone.window.windowHandle();
+	QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, at);
+	QVERIFY(save->hasFocus());
+	QCoreApplication::processEvents();
+	QVERIFY(phone.form->isVisible());
+	QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, at);
+	QCOMPARE(saved.count(), 1);
+	QTRY_VERIFY(!phone.form->isVisible());
+
+	/* And the way in: the field is not moved while the finger is on it. */
+	const QPoint field = edit->mapTo(&phone.window, edit->rect().center());
+	QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, field);
+	QVERIFY(edit->hasFocus());
+	QVERIFY(!phone.form->isVisible());
+	QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, field);
+	QTRY_VERIFY(phone.form->isVisible());
+}
+
+void softkeys_test::a_field_the_form_keyboard_covered_is_scrolled_back() {
+	choice_restored restore;
+	form_window phone;
+	QScrollArea *area = new QScrollArea;
+	area->setWidgetResizable(true);
+	QWidget *page = new QWidget;
+	QVBoxLayout *rows = new QVBoxLayout(page);
+	QList<QLineEdit *> fields;
+	for (int i = 0; i < 12; ++i) {
+		fields.append(new QLineEdit);
+		fields.last()->setFixedHeight(48);
+		rows->addWidget(fields.last());
+	}
+	area->setWidget(page);
+	phone.column->addWidget(area);
+	QVERIFY(phone.show());
+
+	const auto in_view = [area](const QWidget *field) {
+		const QRect at(field->mapTo(area->viewport(), QPoint(0, 0)), field->size());
+		return area->viewport()->rect().contains(at);
+	};
+	QLineEdit *low = fields.at(9);
+	low->setFocus();
+	QVERIFY(in_view(low));
+	sk_form_keyboard::set_in_use(true);
+	QTRY_VERIFY(area->viewport()->height() < 500);
+	QTRY_VERIFY(in_view(low));
+
+	/* A text edit as tall as the window: the line being typed on. */
+	QPlainTextEdit *tall = new QPlainTextEdit;
+	tall->setPlainText(QStringLiteral("line\n").repeated(200));
+	phone.form->dismiss();
+	area->hide();
+	phone.column->addWidget(tall);
+	QCoreApplication::processEvents();
+	QTextCursor cursor = tall->textCursor();
+	cursor.movePosition(QTextCursor::Start);
+	cursor.movePosition(QTextCursor::Down, QTextCursor::MoveAnchor, 25);
+	tall->setTextCursor(cursor);
+	const int before = tall->viewport()->height();
+	QVERIFY(tall->cursorRect().bottom() < before);
+	tall->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QTRY_VERIFY(tall->viewport()->height() < before);
+	QTRY_VERIFY(tall->viewport()->rect().contains(tall->cursorRect()));
+}
+
+/*
+ * autoSipEnabled is what the fields ask before they bring up the system's
+ * keyboard. Off in a window with a form keyboard, on in one without, and
+ * the application's own again once the last form keyboard is gone.
+ */
+void softkeys_test::the_system_keyboard_stays_down_only_where_softkeys_is() {
+	choice_restored restore;
+	QVERIFY(qApp->autoSipEnabled());
+	QLineEdit plain;
+	{
+		form_window phone;
+		QLineEdit *edit = new QLineEdit;
+		phone.column->addWidget(edit);
+		QVERIFY(phone.show());
+		edit->setFocus();
+		QVERIFY(qApp->autoSipEnabled());
+		sk_form_keyboard::set_in_use(true);
+		QVERIFY(!qApp->autoSipEnabled());
+
+		QVERIFY(focus_on(plain));
+		QVERIFY(qApp->autoSipEnabled());
+
+		/* A dialog with one of its own follows the choice made before it. */
+		{
+			form_window dialog(QSize(300, 400));
+			QLineEdit *name = new QLineEdit;
+			dialog.column->addWidget(name);
+			QVERIFY(dialog.show());
+			name->setFocus();
+			QVERIFY(dialog.form->isVisible());
+			QVERIFY(!phone.form->isVisible());
+			QVERIFY(!qApp->autoSipEnabled());
+		}
+
+		phone.window.activateWindow();
+		QVERIFY(QTest::qWaitForWindowActive(&phone.window));
+		edit->setFocus();
+		QVERIFY(!qApp->autoSipEnabled());
+	}
+	QVERIFY(qApp->autoSipEnabled());
+}
+
+/* Three fifths of the window at most, unless somebody dragged it taller. */
+void softkeys_test::a_form_keyboard_leaves_room_on_a_phone_on_its_side() {
+	choice_restored restore;
+	form_window phone(QSize(700, 330));
+	QLineEdit *edit = new QLineEdit;
+	phone.column->addWidget(edit);
+	phone.column->addStretch(1);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QTRY_COMPARE(phone.form->geometry().bottom(), phone.window.rect().bottom());
+	QVERIFY2(phone.form->height() <= 330 * 3 / 5 + 20, qPrintable(QString::number(phone.form->height())));
+	QVERIFY(edit->geometry().bottom() < phone.form->geometry().top());
+	QCOMPARE(phone.form->keyboard()->style(), sk_catalog::STYLE_COMPACT);
+
+	/* Turned upright, its keys are their own size again. */
+	const int sideways = phone.form->height();
+	phone.window.resize(400, 700);
+	QTRY_VERIFY(phone.form->height() > sideways);
+
+	/* The full keyboard where there is the width for it, and only there. */
+	phone.form->set_style(sk_catalog::STYLE_FULL);
+	QCOMPARE(phone.form->keyboard()->style(), sk_catalog::STYLE_COMPACT);
+	phone.window.resize(900, 700);
+	QTRY_COMPARE(phone.form->keyboard()->style(), sk_catalog::STYLE_FULL);
+	phone.form->set_key_area_height(200);
+	QTRY_COMPARE(phone.form->keyboard()->findChild<sk_key_cap *>()->parentWidget()->height(), 200);
 }
 
 void softkeys_test::the_editing_page_cuts_pastes_undoes_and_selects() {

@@ -62,6 +62,15 @@ public:
 	int group() const { return m_group; }
 	QString group_id() const;
 
+	/*
+	 * The page with this id, "numbers" say. False where this keyboard has
+	 * none, as the full keyboard has no numbers page.
+	 */
+	bool show_page(const QString &id);
+
+	/* How many rows of keys the page on screen has. */
+	int row_count() const;
+
 	/* The side button, so a test can press what a thumb presses. */
 	QAbstractButton *group_button() const { return m_group_button; }
 
@@ -182,7 +191,6 @@ private:
 	void update_halves();
 	void fit_side_column();
 	void apply_bottom_height();
-	int row_count() const;
 	void refresh_modifiers();
 
 	/*

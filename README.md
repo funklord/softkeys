@@ -73,13 +73,22 @@ An application built with qmake compiles softkeys in with
 headers moc must see, and the include directory (`make check-mk` builds
 the tests from it alone).
 
-For an ordinary application, `sk_focus_target` types into whatever widget has
-focus, and `sk_set_compact_pages` adds the `editing` page -- undo, the
-clipboard, selection, word jumps:
+An ordinary window needs one widget at the bottom of its layout:
 
-    static sk_focus_target target;
-    sk_set_compact_pages({ "letters", "numbers", "editing" });
-    auto *keyboard = new sk_keyboard(&target, window);
+    layout->addWidget(new sk_form_keyboard(window));
+
+It shows while a text field in the window has the focus and takes no room
+otherwise, opens on the digits for a spin box, scrolls the field back
+into view, and puts a button over the system keyboard that switches to
+it. The choice between the two holds for the whole application:
+`sk_form_keyboard::set_in_use(true)` starts with softkeys. On Android,
+call its `dismiss()` first when Back is pressed. A dialog with text
+fields gets one of its own.
+
+An application with a place of its own for the keyboard, or a target that
+is not a text field, uses the parts: `sk_keyboard` is the keyboard,
+`sk_focus_target` types into whatever widget has the focus, and an
+`sk_target` of the application's own receives the keys instead.
 
 ## Copyright
 
