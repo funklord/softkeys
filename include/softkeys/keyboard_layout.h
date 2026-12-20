@@ -218,7 +218,8 @@ bool sk_set_custom_layout(const QString &display_name,
  * layout alone and says so, rather than falling back silently to a
  * keyboard whose letters are not the ones the user asked for -- a
  * setting written by a newer version, or by hand, should not quietly
- * become something else.
+ * become something else. The empty id is the default one
+ * (sk_follow_languages).
  *
  * The catalog is rebuilt, so any sk_keyboard on screen has to be
  * rebuilt too; bssh_main_window does that where it applies the setting.
@@ -226,6 +227,24 @@ bool sk_set_custom_layout(const QString &display_name,
 bool sk_set_keyboard_layout(const QString &id);
 
 QString sk_keyboard_layout();
+
+/*
+ * The layout for the first of these languages that has one, each a BCP 47
+ * name such as "sv-SE" or "de-CH", as QLocale::uiLanguages() lists them.
+ * Empty where none has.
+ */
+QString sk_layout_for_languages(const QStringList &languages);
+
+/*
+ * Read the catalog through the layout for these languages, until somebody
+ * chooses one with sk_set_keyboard_layout, whose empty id gives the choice
+ * up again and returns to these. An application's setting can so offer
+ * "Default" beside the layouts. Without a call to this the default is US
+ * International, as for a terminal, whatever the system speaks.
+ *
+ * sk_form_keyboard calls it with the system's languages.
+ */
+void sk_follow_languages(const QStringList &languages);
 
 /*
  * Which compact pages the side button walks, and in what order (softkeys'

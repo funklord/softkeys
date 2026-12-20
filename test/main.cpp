@@ -128,6 +128,7 @@ private slots:
 	void ctrl_over_a_letter_is_the_widgets_binding();
 	void a_named_key_carries_the_text_a_keyboard_would();
 	void the_applications_shortcuts_fire_and_the_fields_do_not();
+	void the_letters_follow_the_systems_language_until_chosen();
 	void a_form_gets_its_keyboard_from_one_widget();
 	void a_form_keyboard_serves_every_kind_of_field();
 	void a_button_pressed_under_the_form_keyboard_is_clicked();
@@ -390,6 +391,49 @@ void softkeys_test::the_applications_shortcuts_fire_and_the_fields_do_not() {
 	target.text(QStringLiteral("s"));
 	QCOMPARE(saved, 2);
 	QCOMPARE(armed, int(SK_MOD_NONE));
+}
+
+void softkeys_test::the_letters_follow_the_systems_language_until_chosen() {
+	const auto layout = [](const char *names) {
+		return sk_layout_for_languages(QString::fromLatin1(names).split(QLatin1Char(' ')));
+	};
+	QCOMPARE(layout("sv-SE"), QStringLiteral("se"));
+	QCOMPARE(layout("sv-Latn-SE"), QStringLiteral("se"));
+	QCOMPARE(layout("nb-NO"), QStringLiteral("no"));
+	QCOMPARE(layout("en-US sv-SE"), QStringLiteral("us-intl"));
+	QCOMPARE(layout("en-GB"), QStringLiteral("gb"));
+	QCOMPARE(layout("fr-FR"), QStringLiteral("fr"));
+	QCOMPARE(layout("fr-CH"), QStringLiteral("ch"));
+	QCOMPARE(layout("nl-BE"), QStringLiteral("be"));
+	QCOMPARE(layout("ja-JP sv-SE"), QStringLiteral("se"));   /* the first there is one for */
+	QCOMPARE(layout("C"), QString());
+
+	/* Every layout it can name exists, or it would be refused in silence. */
+	for (const sk_keyboard_layout_t &known : sk_keyboard_layouts()) {
+		QVERIFY(sk_set_keyboard_layout(known.id));
+	}
+	for (const char *name : { "sv", "nb", "nn", "da", "fi", "en-GB", "nl", "es", "pt", "de-CH", "pl", "lv",
+	                          "ro", "de", "fr", "cs", "sk", "hu", "lt", "it", "nl-BE", "sl", "hr", "bs",
+	                          "et", "is", "tr", "mt", "ru", "el", "uk" }) {
+		QVERIFY2(sk_set_keyboard_layout(layout(name)) && !layout(name).isEmpty(), name);
+	}
+
+	/* Chosen, it stays; given up, it is the language's. */
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("de")));
+	sk_follow_languages({ QStringLiteral("sv-SE") });
+	QCOMPARE(sk_keyboard_layout(), QStringLiteral("de"));
+	QVERIFY(sk_set_keyboard_layout(QString()));
+	QCOMPARE(sk_keyboard_layout(), QStringLiteral("se"));
+	sk_follow_languages({ QStringLiteral("da-DK") });
+	QCOMPARE(sk_keyboard_layout(), QStringLiteral("dk"));
+	QVERIFY(!sk_set_keyboard_layout(QStringLiteral("no such")));
+	QCOMPARE(sk_keyboard_layout(), QStringLiteral("dk"));
+
+	/* A form keyboard asks the system, which is C here, so the default. */
+	QWidget window;
+	sk_form_keyboard form(&window);
+	QCOMPARE(sk_keyboard_layout(), QStringLiteral("us-intl"));
+	QVERIFY(button_labelled(form, QStringLiteral("[")));
 }
 
 /*
@@ -1344,6 +1388,10 @@ int main(int argc, char *argv[]) {
 	if (qgetenv("QT_QPA_PLATFORM") == QByteArrayLiteral("offscreen")) {
 		qunsetenv("QT_QPA_PLATFORMTHEME");
 	}
+
+	/* The layout follows the language, and the tests press keys by label. */
+	qputenv("LC_ALL", "C");
+	qunsetenv("LANGUAGE");
 	QApplication app(argc, argv);
 	softkeys_test test;
 	return QTest::qExec(&test, argc, argv);

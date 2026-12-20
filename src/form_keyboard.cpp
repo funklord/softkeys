@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QEvent>
 #include <QInputMethod>
+#include <QLocale>
 #include <QLoggingCategory>
 #include <QPlainTextEdit>
 #include <QScrollArea>
@@ -51,10 +52,20 @@ sk_form_keyboard::sk_form_keyboard(QWidget *window)
 	column->setSpacing(0);
 	column->addWidget(m_keyboard);
 
+	/* The letters of the system's language, unless the application chose. */
+	const QString layout = sk_keyboard_layout();
+	sk_follow_languages(QLocale::system().uiLanguages());
+	if (sk_keyboard_layout() != layout) {
+		qCDebug(form_log, "keyboard layout %s for the system's languages, %s",
+		        qPrintable(sk_keyboard_layout()),
+		        qPrintable(QLocale::system().uiLanguages().join(QLatin1Char(' '))));
+	}
+
 	/* Editing before numbers: every page has the digits along its top. */
 	m_keyboard->set_pages({ QStringLiteral("letters"), QStringLiteral("editing"),
 	                        QStringLiteral("numbers") });
 	m_keyboard->set_system_key_shown(true);
+	m_keyboard->rebuild_keys();   /* made before the layout was known */
 	hide();
 
 	connect(m_switch, &sk_keyboard_switch::switch_requested, this, [] { set_in_use(true); });

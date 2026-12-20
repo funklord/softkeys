@@ -81,9 +81,10 @@ It shows while a text field in the window has the focus and takes no room
 otherwise, opens on the digits for a spin box, scrolls the field back
 into view, and puts a button over the system keyboard that switches to
 it. The choice between the two holds for the whole application:
-`sk_form_keyboard::set_in_use(true)` starts with softkeys. On Android,
-call its `dismiss()` first when Back is pressed. A dialog with text
-fields gets one of its own.
+`sk_form_keyboard::set_in_use(true)` starts with softkeys. Its letters
+are those of the system's language until `sk_set_keyboard_layout` says
+otherwise. On Android, call its `dismiss()` first when Back is pressed. A
+dialog with text fields gets one of its own.
 
 An application with a place of its own for the keyboard, or a target that
 is not a text field, uses the parts: `sk_keyboard` is the keyboard,

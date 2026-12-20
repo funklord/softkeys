@@ -29,6 +29,9 @@ class sk_keyboard_switch;
  * own, since a modal one blocks the window under it; one without gets the
  * system's keyboard, whatever the choice.
  *
+ * Its letters are those of the system's language until the application
+ * chooses a layout with sk_set_keyboard_layout.
+ *
  * It works QApplication::autoSipEnabled, which is what keeps the system
  * keyboard down while softkeys is up, so an application using this leaves
  * that property alone.

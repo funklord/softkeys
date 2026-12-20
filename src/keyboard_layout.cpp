@@ -1,5 +1,7 @@
 #include "softkeys/keyboard_layout.h"
 
+#include <QLocale>
+
 #include "softkeys/modifiers.h"
 
 #include <QSet>
@@ -3125,7 +3127,72 @@ bool sk_set_compact_pages(const QStringList &ids, QString *why) {
 	return true;
 }
 
+namespace {
+
+/* What nobody has chosen otherwise, and whether somebody has. */
+QString g_default_layout;
+bool g_layout_chosen = false;
+
+bool use_layout(const QString &id);
+
+} /* namespace */
+
 bool sk_set_keyboard_layout(const QString &id) {
+	if (id.isEmpty()) {
+		g_layout_chosen = false;
+		return use_layout(g_default_layout.isEmpty() ? QLatin1String(SK_LAYOUTS[0].id)
+		                                             : g_default_layout);
+	}
+	if (!use_layout(id)) return false;
+	g_layout_chosen = true;
+	return true;
+}
+
+QString sk_layout_for_languages(const QStringList &languages) {
+	/* A country's own keyboard before its language's: Swiss and Belgian
+	 * ones serve several languages. */
+	struct territory_layout_t { QLocale::Territory territory; const char *id; };
+	static const territory_layout_t BY_TERRITORY[] = {
+		{ QLocale::Switzerland, "ch" },
+		{ QLocale::Belgium, "be" },
+		{ QLocale::UnitedKingdom, "gb" },
+	};
+	struct language_layout_t { QLocale::Language language; const char *id; };
+	static const language_layout_t BY_LANGUAGE[] = {
+		{ QLocale::English, "us-intl" }, { QLocale::Swedish, "se" },
+		{ QLocale::NorwegianBokmal, "no" }, { QLocale::NorwegianNynorsk, "no" },
+		{ QLocale::Danish, "dk" }, { QLocale::Finnish, "fi" },
+		{ QLocale::Dutch, "us-intl" },   /* what the Netherlands types on; "nl" is all but unused */
+		{ QLocale::Spanish, "es" }, { QLocale::Portuguese, "pt" }, { QLocale::Polish, "pl" },
+		{ QLocale::Latvian, "lv" }, { QLocale::Romanian, "ro" }, { QLocale::German, "de" },
+		{ QLocale::French, "fr" }, { QLocale::Czech, "cz" }, { QLocale::Slovak, "sk" },
+		{ QLocale::Hungarian, "hu" }, { QLocale::Lithuanian, "lt" }, { QLocale::Italian, "it" },
+		{ QLocale::Slovenian, "si" }, { QLocale::Croatian, "hr" }, { QLocale::Bosnian, "hr" },
+		{ QLocale::Estonian, "ee" }, { QLocale::Icelandic, "is" }, { QLocale::Turkish, "tr" },
+		{ QLocale::Maltese, "mt" }, { QLocale::Russian, "ru" }, { QLocale::Greek, "gr" },
+		{ QLocale::Ukrainian, "ua" },
+	};
+	for (const QString &name : languages) {
+		const QLocale locale(name);
+		if (locale.language() == QLocale::C) continue;
+		for (const territory_layout_t &each : BY_TERRITORY) {
+			if (each.territory == locale.territory()) return QLatin1String(each.id);
+		}
+		for (const language_layout_t &each : BY_LANGUAGE) {
+			if (each.language == locale.language()) return QLatin1String(each.id);
+		}
+	}
+	return QString();
+}
+
+void sk_follow_languages(const QStringList &languages) {
+	g_default_layout = sk_layout_for_languages(languages);
+	if (!g_layout_chosen) sk_set_keyboard_layout(QString());
+}
+
+namespace {
+
+bool use_layout(const QString &id) {
 	/*
 	 * The user's own is not in SK_LAYOUTS -- that array is const and
 	 * built at compile time -- so it is matched first and separately.
@@ -3168,6 +3235,8 @@ bool sk_set_keyboard_layout(const QString &id) {
 	}
 	return false;
 }
+
+} /* namespace */
 
 sk_catalog &sk_catalog::instance() {
 	static sk_catalog catalog;

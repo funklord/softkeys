@@ -133,6 +133,11 @@ key on this one switches back.
    - an open combo box list or context menu is not a field left;
    - the field, and the line being typed on, are scrolled back into view;
    - the keyboard goes before the target it types into.
+   - the letters are those of the system's language (`sk_follow_languages`),
+     so a Swedish phone has its three without AltGr, until the application
+     chooses a layout; the empty id gives that choice up, for a setting's
+     "Default". A terminal's keyboard, which nobody asks to follow, stays
+     US International.
    The choice of keyboard is one per application, so a dialog follows its
    window. **Rejected: one object serving every window by itself**, dialogs
    included, since it would have to alter layouts it does not own; a dialog
