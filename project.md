@@ -201,14 +201,18 @@ keys alone, in BeerSSH's tests as in these.
 from 360 to 960 wide, in Swedish and Russian, and fails without the key's
 height, without the stacking, and with the toggle one key tall.
 
-## 7. Open
+**Application shortcuts are reached, and this document said they were not
+(2026-12-20).** It had reasoned that an event sent to the focus object goes
+past the shortcut map, and filed the map as needing Qt's private headers.
+`QApplication::notify` offers a key press a program sends to the map before
+the widget gets it, so `Ctrl+S`, a button's `Alt+O` and a two-chord sequence
+have fired since the target was written. Found by writing the test and a
+call into the map, and seeing each shortcut fire twice.
+`the_applications_shortcuts_fire_and_the_fields_do_not` holds it. One real
+fault came with it: the armed modifiers were spent after the key was sent, so
+a shortcut that opened a dialog ran with Ctrl still armed.
 
-- **Application shortcuts are not reached from the keyboard.** The focus
-  target delivers to the focus object, past the shortcut map a physical key
-  goes through first, so a `QAction` on Ctrl+S does not fire. Reaching the
-  map needs Qt's private window-system interface (`gui-private`), which every
-  consumer would then have to build against; not done until an application
-  wants a shortcut from the keyboard.
+## 7. Open
 
 - **Licence:** none chosen; the holder's to decide.
 - **The editor for the keyboard's keys** that the key row already has:

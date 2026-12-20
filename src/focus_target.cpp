@@ -36,8 +36,14 @@ QString text_of(int qt_key) {
 void sk_focus_target::key(int qt_key, quint8 modifiers) {
 	const quint8 all = quint8(modifiers | m_modifiers.effective());
 	const bool chord = all & (SK_MOD_CTRL | SK_MOD_ALT);
-	send(qt_key, all, chord ? QString() : text_of(qt_key));
+
+	/*
+	 * Spent before the key goes out: a shortcut may open a dialog and not
+	 * return until it is closed, and an armed Ctrl would be on the first
+	 * key typed there.
+	 */
 	m_modifiers.spend();
+	send(qt_key, all, chord ? QString() : text_of(qt_key));
 }
 
 void sk_focus_target::text(const QString &text) {
@@ -50,8 +56,8 @@ void sk_focus_target::text(const QString &text) {
 	 * capital, which is what Qt::Key_A to Key_Z are.
 	 */
 	if (all & (SK_MOD_CTRL | SK_MOD_ALT)) {
-		if (text.size() == 1) send(text.at(0).toUpper().unicode(), all, QString());
 		m_modifiers.spend();
+		if (text.size() == 1) send(text.at(0).toUpper().unicode(), all, QString());
 		return;
 	}
 
@@ -61,8 +67,8 @@ void sk_focus_target::text(const QString &text) {
 	 * a widget reads.
 	 */
 	const int code = text.size() == 1 ? int(text.at(0).toUpper().unicode()) : int(Qt::Key_unknown);
-	send(code, all, text);
 	m_modifiers.spend();
+	send(code, all, text);
 }
 
 void sk_focus_target::send(int qt_key, quint8 modifiers, const QString &text) {
@@ -70,6 +76,12 @@ void sk_focus_target::send(int qt_key, quint8 modifiers, const QString &text) {
 	if (!receiver) return;
 
 	const Qt::KeyboardModifiers held = qt_modifiers(modifiers);
+
+	/*
+	 * The application's shortcuts see it first: QApplication offers a key
+	 * press a program sends to the shortcut map before the widget gets
+	 * it, the widget having had its chance to keep the key for itself.
+	 */
 	QKeyEvent press(QEvent::KeyPress, qt_key, held, text);
 	QCoreApplication::sendEvent(receiver, &press);
 

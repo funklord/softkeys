@@ -15,11 +15,10 @@
  * The keyboard's buttons take no focus, so the widget the user was typing
  * into keeps it while they press them.
  *
- * Delivered to the focus object directly. That skips the application's
- * shortcut map, which is what a physical key passes through first -- so a
- * QAction on Ctrl+S is not reached from here. Recorded in project.md sec
- * 7; the widget-level bindings (undo, the clipboard, selection, word
- * jumps) are the widget's own and all arrive.
+ * Past the application's shortcuts on the way, as a physical key goes: the
+ * focused widget may keep the key for itself, then a QAction or a QShortcut
+ * on it fires, and only then is it typed. So Ctrl+S saves, and Alt with a
+ * button's underlined letter presses the button.
  */
 class sk_focus_target : public sk_target {
 public:

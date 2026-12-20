@@ -1,4 +1,5 @@
 #include <QAbstractButton>
+#include <QAction>
 #include <QApplication>
 #include <QClipboard>
 #include <QHBoxLayout>
@@ -92,6 +93,7 @@ private slots:
 	void the_focus_target_types_into_the_focused_field();
 	void ctrl_over_a_letter_is_the_widgets_binding();
 	void a_named_key_carries_the_text_a_keyboard_would();
+	void the_applications_shortcuts_fire_and_the_fields_do_not();
 	void the_editing_page_cuts_pastes_undoes_and_selects();
 	void pages_are_the_applications_choice();
 	void a_half_header_sits_above_the_keys_and_survives_a_rebuild();
@@ -273,6 +275,78 @@ void softkeys_test::ctrl_over_a_letter_is_the_widgets_binding() {
 	target.modifiers().cycle(SK_MOD_ALT);
 	target.text(QStringLiteral("f"));
 	QCOMPARE(edit.text(), QStringLiteral("abc"));
+}
+
+/*
+ * A chord goes past the application's shortcuts, as a physical key does,
+ * and what the field edits with stays the field's.
+ */
+void softkeys_test::the_applications_shortcuts_fire_and_the_fields_do_not() {
+	QWidget window;
+	QVBoxLayout *column = new QVBoxLayout(&window);
+	QLineEdit *edit = new QLineEdit(&window);
+	QPushButton *button = new QPushButton(QStringLiteral("&Open"), &window);
+	column->addWidget(edit);
+	column->addWidget(button);
+
+	int saved = 0, undone = 0, plain = 0, sequence = 0;
+	const auto on = [&window](const QKeySequence &keys, int &count) {
+		QAction *action = new QAction(&window);
+		action->setShortcut(keys);
+		window.addAction(action);
+		connect(action, &QAction::triggered, &window, [&count] { ++count; });
+		return action;
+	};
+	QAction *save = on(QKeySequence(QStringLiteral("Ctrl+S")), saved);
+	on(QKeySequence(QStringLiteral("Ctrl+Z")), undone);
+	on(QKeySequence(QStringLiteral("S")), plain);
+	on(QKeySequence(QStringLiteral("Ctrl+K, Ctrl+D")), sequence);
+	QSignalSpy opened(button, &QAbstractButton::clicked);
+
+	window.show();
+	window.activateWindow();
+	QVERIFY(QTest::qWaitForWindowActive(&window));
+	edit->setFocus();
+	sk_focus_target target;
+
+	target.modifiers().cycle(SK_MOD_CTRL);
+	target.text(QStringLiteral("s"));
+	QCOMPARE(saved, 1);
+	QCOMPARE(edit->text(), QString());
+
+	target.modifiers().cycle(SK_MOD_ALT);
+	target.text(QStringLiteral("o"));
+	QTRY_COMPARE(opened.count(), 1);   /* it draws itself pressed for a moment first */
+
+	/* Shortcuts of two chords, which the map holds half-matched between. */
+	edit->setFocus();
+	target.modifiers().cycle(SK_MOD_CTRL);
+	target.text(QStringLiteral("k"));
+	target.modifiers().cycle(SK_MOD_CTRL);
+	target.text(QStringLiteral("d"));
+	QCOMPARE(sequence, 1);
+
+	/* The field's own: a letter, and undo. */
+	target.text(QStringLiteral("s"));
+	QCOMPARE(plain, 0);
+	QCOMPARE(edit->text(), QStringLiteral("s"));
+	target.key(Qt::Key_Z, SK_MOD_CTRL);
+	QCOMPARE(undone, 0);
+	QCOMPARE(edit->text(), QString());
+
+	/* Away from any field, the plain letter is the application's. */
+	button->setFocus();
+	target.text(QStringLiteral("s"));
+	QCOMPARE(plain, 1);
+
+	/* An armed Ctrl is spent by the time the shortcut runs. */
+	edit->setFocus();
+	int armed = -1;
+	connect(save, &QAction::triggered, &window, [&] { armed = target.modifiers().effective(); });
+	target.modifiers().cycle(SK_MOD_CTRL);
+	target.text(QStringLiteral("s"));
+	QCOMPARE(saved, 2);
+	QCOMPARE(armed, int(SK_MOD_NONE));
 }
 
 void softkeys_test::the_editing_page_cuts_pastes_undoes_and_selects() {
