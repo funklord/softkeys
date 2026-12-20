@@ -52,8 +52,10 @@ signals:
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override;
+	void changeEvent(QEvent *event) override;
 
 private:
+	void draw_icon();
 	QWidget *focused_field() const;
 
 	QWidget *m_window;

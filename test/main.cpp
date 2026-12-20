@@ -130,6 +130,7 @@ private slots:
 	void a_named_key_carries_the_text_a_keyboard_would();
 	void the_applications_shortcuts_fire_and_the_fields_do_not();
 	void the_letters_follow_the_systems_language_until_chosen();
+	void the_switch_is_drawn_in_the_palettes_ink();
 	void a_form_gets_its_keyboard_from_one_widget();
 	void a_form_keyboard_serves_every_kind_of_field();
 	void a_button_pressed_under_the_form_keyboard_is_clicked();
@@ -436,6 +437,26 @@ void softkeys_test::the_letters_follow_the_systems_language_until_chosen() {
 	sk_form_keyboard form(&window);
 	QCOMPARE(sk_keyboard_layout(), QStringLiteral("us-intl"));
 	QVERIFY(button_labelled(form, QStringLiteral("[")));
+}
+
+void softkeys_test::the_switch_is_drawn_in_the_palettes_ink() {
+	QWidget window;
+	sk_keyboard_switch toggle(&window);
+	for (const QColor &ink : { QColor(Qt::white), QColor(Qt::black) }) {
+		QPalette palette = window.palette();
+		palette.setColor(QPalette::ButtonText, ink);
+		window.setPalette(palette);
+		const QImage drawn = toggle.icon().pixmap(toggle.iconSize()).toImage();
+		int solid = 0;
+		for (int y = 0; y < drawn.height(); ++y) {
+			for (int x = 0; x < drawn.width(); ++x) {
+				if (drawn.pixelColor(x, y).alpha() < 255) continue;
+				++solid;
+				QCOMPARE(drawn.pixelColor(x, y).rgb(), ink.rgb());
+			}
+		}
+		QVERIFY(solid > 0);
+	}
 }
 
 /*

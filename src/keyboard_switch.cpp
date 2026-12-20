@@ -41,9 +41,7 @@ sk_keyboard_switch::sk_keyboard_switch(QWidget *window)
 	setAutoRaise(false);
 	setFixedSize(SK_TOUCH_TARGET_DP, SK_TOUCH_TARGET_DP);
 
-	const int size = qMax(16, int(SK_TOUCH_TARGET_DP * 0.6));
-	setIcon(sk_painted_icon(SK_ICON_KEYBOARD, palette().color(QPalette::ButtonText), size * 2));
-	setIconSize(QSize(size, size));
+	draw_icon();
 	hide();
 
 	m_panel_probe = [] { return QGuiApplication::inputMethod()->isVisible(); };
@@ -62,6 +60,18 @@ sk_keyboard_switch::sk_keyboard_switch(QWidget *window)
 	connect(input, &QInputMethod::keyboardRectangleChanged, this, later);
 	connect(qApp, &QApplication::focusChanged, this, later);
 	m_window->installEventFilter(this);
+}
+
+/* In the palette's ink, and again when that changes: the icon is pixels. */
+void sk_keyboard_switch::draw_icon() {
+	const int size = qMax(16, int(SK_TOUCH_TARGET_DP * 0.6));
+	setIcon(sk_painted_icon(SK_ICON_KEYBOARD, palette().color(QPalette::ButtonText), size * 2));
+	setIconSize(QSize(size, size));
+}
+
+void sk_keyboard_switch::changeEvent(QEvent *event) {
+	QToolButton::changeEvent(event);
+	if (event->type() == QEvent::PaletteChange) draw_icon();
 }
 
 void sk_keyboard_switch::set_offered(bool offered) {
