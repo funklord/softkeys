@@ -434,7 +434,7 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 
 	case sk_key_t::KEY: {
 		const int code = key.value;
-		sk_set_key_repeat(button);
+		sk_repeat_while_held(button, [this] { return m_target; }, code);
 		connect(button, &QAbstractButton::clicked, this, [this, code] {
 			if (m_target) m_target->key(code, SK_MOD_NONE);
 		});
@@ -478,7 +478,7 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 			m_letter_keys.append(key);
 		}
 
-		sk_set_key_repeat(button);
+		sk_repeat_while_held(button, [this] { return m_target; }, Qt::Key_unknown);
 		connect(button, &QAbstractButton::clicked, this, [this, key] {
 			if (!m_target) return;
 
@@ -515,7 +515,7 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 	case sk_key_t::CHORD: {
 		const int code = key.value;
 		const quint8 modifier = key.modifier;
-		sk_set_key_repeat(button);
+		sk_repeat_while_held(button, [this] { return m_target; }, code);
 		connect(button, &QAbstractButton::clicked, this, [this, code, modifier] {
 			if (m_target) m_target->key(code, modifier);
 		});

@@ -247,6 +247,21 @@ and already counts the pan. Panned, the field being typed in sits just above
 the keyboard and is as wide as the window, so both corners covered it; the
 switch goes above such a field.
 
+**A held key met what it had opened, in three ways (2026-12-20).** Keys
+repeat under a finger, and a repeat is a press nobody made:
+- Enter held on a line whose Return opens a dialog went on to press OK in
+  it. On Android it ended the program: the dialog's surface was made while
+  the finger was down and Android's input connection held Qt's deadlock
+  protector, which is `qFatal` in Qt 6.12 (`eglSurface()`), at each of four
+  tries on the emulator, where a tap never did it. So the target is asked
+  which keys repeat, `sk_target::repeats`: `sk_focus_target` says Enter only
+  in a field of several lines, and Escape never. A terminal's target, which
+  does not override it, repeats them all as before.
+- Any other key that opens one was never let go: the window under a modal
+  dialog hears no release. `sk_key_cap` lets go of itself then.
+- Ctrl armed for one key and S held was Ctrl+S and a row of s, the first
+  repeat having spent the Ctrl. A key under an armed modifier goes once.
+
 **A list of completions took every press on the keyboard (2026-12-20).** It
 is a popup, and Qt gives a popup every press there is, so letters typed
 while it was open closed it and were lost: "qwer" came out "qer". fuzznet's

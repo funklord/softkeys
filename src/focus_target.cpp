@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QGuiApplication>
+#include <QInputMethodEvent>
 #include <QKeyEvent>
 
 namespace {
@@ -69,6 +70,17 @@ void sk_focus_target::text(const QString &text) {
 	const int code = text.size() == 1 ? int(text.at(0).toUpper().unicode()) : int(Qt::Key_unknown);
 	m_modifiers.spend();
 	send(code, all, text);
+}
+
+bool sk_focus_target::repeats(int qt_key) {
+	if (qt_key == Qt::Key_Escape) return false;
+	if (qt_key != Qt::Key_Return && qt_key != Qt::Key_Enter) return true;
+
+	QObject *focus = QGuiApplication::focusObject();
+	if (!focus) return false;
+	QInputMethodQueryEvent query(Qt::ImHints);
+	QCoreApplication::sendEvent(focus, &query);
+	return Qt::InputMethodHints(query.value(Qt::ImHints).toInt()) & Qt::ImhMultiLine;
 }
 
 void sk_focus_target::send(int qt_key, quint8 modifiers, const QString &text) {

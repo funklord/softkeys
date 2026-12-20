@@ -26,6 +26,12 @@ public:
 	void key(int qt_key, quint8 modifiers) override;
 	void text(const QString &text) override;
 
+	/*
+	 * Enter only in a field of several lines, where it types one, and
+	 * Escape never: anywhere else they open, accept and close things.
+	 */
+	bool repeats(int qt_key) override;
+
 private:
 	void send(int qt_key, quint8 modifiers, const QString &text);
 

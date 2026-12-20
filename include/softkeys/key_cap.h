@@ -6,6 +6,10 @@
 #include <QString>
 #include <QToolButton>
 
+#include <functional>
+
+class sk_target;
+
 /*
  * A keycap that can carry a second legend (project.md sec 6.2).
  *
@@ -63,6 +67,17 @@
  * and the two boards cannot drift apart about what repeats.
  */
 void sk_set_key_repeat(QAbstractButton *button);
+
+/*
+ * The same, for a key that types into a target, which is asked as the key
+ * goes down whether it repeats (sk_target::repeats). `qt_key` is
+ * Qt::Key_unknown for a character.
+ *
+ * An armed modifier is for one key, so a key under one is sent once: held,
+ * Ctrl and S was Ctrl+S and then a row of s, the first repeat having spent
+ * the Ctrl. A locked or a held modifier stays for every repeat.
+ */
+void sk_repeat_while_held(QAbstractButton *button, std::function<sk_target *()> target, int qt_key);
 
 class sk_key_cap : public QToolButton {
 	/*
@@ -148,7 +163,16 @@ public:
 protected:
 	void paintEvent(QPaintEvent *event) override;
 
+	/*
+	 * Lets go of itself when the release can no longer reach it. A held
+	 * Enter that opens a dialog, or a key that opens a menu, is under a
+	 * window that takes the mouse from then on, and it went on repeating
+	 * into what it had opened until the program ended.
+	 */
+	void timerEvent(QTimerEvent *event) override;
+
 private:
+	bool release_is_lost() const;
 	void paint_modifier(int state);
 
 	QString m_hint;

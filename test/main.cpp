@@ -5,6 +5,7 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QCompleter>
+#include <QDialog>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -133,6 +134,8 @@ private slots:
 	void a_field_the_form_keyboard_covered_is_scrolled_back();
 	void the_system_keyboard_stays_down_only_where_softkeys_is();
 	void a_form_keyboard_leaves_room_on_a_phone_on_its_side();
+	void a_held_key_repeats_only_where_that_types();
+	void a_held_key_stops_at_the_dialog_it_opened();
 	void a_list_of_completions_takes_no_key_from_the_keyboard();
 	void the_editing_page_cuts_pastes_undoes_and_selects();
 	void pages_are_the_applications_choice();
@@ -673,6 +676,103 @@ void softkeys_test::a_form_keyboard_leaves_room_on_a_phone_on_its_side() {
 	QTRY_COMPARE(phone.form->keyboard()->style(), sk_catalog::STYLE_FULL);
 	phone.form->set_key_area_height(200);
 	QTRY_COMPARE(phone.form->keyboard()->findChild<sk_key_cap *>()->parentWidget()->height(), 200);
+}
+
+/* A press through the window, where Qt keeps the pressed state, and its release. */
+struct finger {
+	QWindow *handle;
+	QPoint at;
+
+	finger(QWidget &window, const QWidget *key)
+	    : handle(window.windowHandle()),
+	      at(key->mapTo(&window, key->rect().center())) {
+		QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, at);
+	}
+	void lift() { QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, at); }
+};
+
+/*
+ * What repeats under a finger, in a form: not Enter in a line, which opens
+ * or accepts something, nor a key with a modifier armed for one key only.
+ */
+void softkeys_test::a_held_key_repeats_only_where_that_types() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *line = new QLineEdit;
+	QPlainTextEdit *text = new QPlainTextEdit;
+	phone.column->addWidget(line);
+	phone.column->addWidget(text);
+	int entered = 0;
+	connect(line, &QLineEdit::returnPressed, &phone.window, [&] { ++entered; });
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	line->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QCoreApplication::processEvents();
+	const auto key = [&](const char *label) { return button_labelled(*phone.form, QLatin1String(label)); };
+
+	finger letter(phone.window, key("q"));
+	QTRY_VERIFY(line->text().size() > 2);
+	letter.lift();
+
+	finger enter(phone.window, key("Enter"));
+	QTest::qWait(700);
+	QCOMPARE(entered, 0);
+	enter.lift();
+	QCOMPARE(entered, 1);
+
+	/* Select all, armed for one key: no row of a over the selection. */
+	const QString typed = line->text();
+	key("Ctrl")->click();
+	finger all(phone.window, key("a"));
+	QTest::qWait(700);
+	all.lift();
+	QCOMPARE(line->text(), typed);
+	QCOMPARE(line->selectedText(), typed);
+
+	/* A new line is typing, and the key that just did not repeat does. */
+	text->setFocus();
+	finger lines(phone.window, key("Enter"));
+	QTRY_VERIFY(text->blockCount() > 3);
+	lines.lift();
+}
+
+/*
+ * A held key whose repeat opens a dialog. The window under a modal dialog
+ * hears no release, so the key was held for as long as the program ran.
+ */
+void softkeys_test::a_held_key_stops_at_the_dialog_it_opened() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	phone.column->addWidget(edit);
+	phone.column->addStretch(1);
+	int opened = 0;
+	QString typed_in_dialog;
+	connect(edit, &QLineEdit::textEdited, &phone.window, [&] {
+		if (++opened > 1) return;
+		QDialog dialog(&phone.window);
+		QVBoxLayout *rows = new QVBoxLayout(&dialog);
+		QLineEdit *name = new QLineEdit;
+		rows->addWidget(name);
+		QTimer::singleShot(500, &dialog, &QDialog::reject);
+		dialog.exec();
+		typed_in_dialog = name->text();
+	});
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QCoreApplication::processEvents();
+
+	QAbstractButton *letter = button_labelled(*phone.form, QStringLiteral("q"));
+	finger held(phone.window, letter);
+	QTRY_COMPARE(opened, 1);
+	held.lift();
+	QTest::qWait(200);
+	QCOMPARE(typed_in_dialog, QString());
+	QCOMPARE(edit->text(), QStringLiteral("q"));
+	QVERIFY(!letter->isDown());
 }
 
 /* A completer's list is a popup, and a popup takes the next press. */

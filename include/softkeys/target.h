@@ -54,6 +54,17 @@ public:
 		Q_UNUSED(letter);
 		return false;
 	}
+
+	/*
+	 * Whether this named key repeats while it is held, asked as it goes
+	 * down. One that does not is sent once, as the finger lifts. A
+	 * terminal wants all of them; a form does not want Enter pressed
+	 * twenty times a second in whatever its first press opened.
+	 */
+	virtual bool repeats(int qt_key) {
+		Q_UNUSED(qt_key);
+		return true;
+	}
 };
 
 #endif /* SK_TARGET_H */

@@ -1,5 +1,6 @@
 #include "softkeys/key_cap.h"
 
+#include <QApplication>
 #include <QFontInfo>
 #include <QFontMetrics>
 #include <QPainter>
@@ -7,6 +8,8 @@
 #include <QStylePainter>
 
 #include "softkeys/modifiers.h"
+#include "softkeys/target.h"
+#include "softkeys/touch_chords.h"
 
 sk_key_cap::sk_key_cap(QWidget *parent) : QToolButton(parent) {}
 
@@ -29,6 +32,33 @@ void sk_set_key_repeat(QAbstractButton *button) {
 	button->setAutoRepeat(true);
 	button->setAutoRepeatDelay(500);
 	button->setAutoRepeatInterval(50);
+}
+
+void sk_repeat_while_held(QAbstractButton *button, std::function<sk_target *()> target, int qt_key) {
+	sk_set_key_repeat(button);
+	QObject::connect(button, &QAbstractButton::pressed, button, [button, target, qt_key] {
+		sk_target *into = target();
+		const bool once = into && into->modifiers().armed() != SK_MOD_NONE;
+		const bool repeats = !once && (!into || into->repeats(qt_key));
+
+		/* Set again, this starts the delay over; a repeat presses too. */
+		if (button->autoRepeat() != repeats) button->setAutoRepeat(repeats);
+	});
+}
+
+bool sk_key_cap::release_is_lost() const {
+	const QWidget *popup = QApplication::activePopupWidget();
+	if (popup) return !popup->isAncestorOf(this) && !sk_is_completion_list(popup);
+	const QWidget *modal = QApplication::activeModalWidget();
+	return modal && !modal->isAncestorOf(this);
+}
+
+void sk_key_cap::timerEvent(QTimerEvent *event) {
+	if (isDown() && release_is_lost()) {
+		setDown(false);
+		return;
+	}
+	QToolButton::timerEvent(event);
 }
 
 bool sk_key_cap::needs_own_paint(const QString &text, const QString &hint) {

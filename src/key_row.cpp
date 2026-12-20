@@ -237,7 +237,7 @@ void sk_key_row::add_function_toggle(const QString &label) {
 
 void sk_key_row::add_chord(const QString &label, char32_t ch, quint8 modifier) {
 	QAbstractButton *button = make_button(label);
-	sk_set_key_repeat(button);
+	sk_repeat_while_held(button, [this] { return m_target; }, Qt::Key_unknown);
 
 	connect(button, &QAbstractButton::clicked, this, [this, ch, modifier] {
 		if (!m_target) return;
@@ -297,7 +297,7 @@ QAbstractButton *sk_key_row::make_button(const QString &label) {
 
 void sk_key_row::add_key(const QString &label, int key) {
 	QAbstractButton *button = make_button(label);
-	sk_set_key_repeat(button);
+	sk_repeat_while_held(button, [this] { return m_target; }, key);
 	connect(button, &QAbstractButton::clicked, this, [this, key] {
 		if (m_target) m_target->key(key, SK_MOD_NONE);
 	});
@@ -305,7 +305,7 @@ void sk_key_row::add_key(const QString &label, int key) {
 
 void sk_key_row::add_text(const QString &label, char32_t ch) {
 	QAbstractButton *button = make_button(label);
-	sk_set_key_repeat(button);
+	sk_repeat_while_held(button, [this] { return m_target; }, Qt::Key_unknown);
 	connect(button, &QAbstractButton::clicked, this, [this, ch] {
 		if (!m_target) return;
 		/* Through the target, so an armed Ctrl applies to these too. */
