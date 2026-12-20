@@ -1,5 +1,6 @@
 #include <QAbstractButton>
 #include <QAbstractItemView>
+#include <QAccessible>
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
@@ -142,6 +143,7 @@ private slots:
 	void pages_are_the_applications_choice();
 	void a_half_header_sits_above_the_keys_and_survives_a_rebuild();
 	void a_keyboard_walks_its_own_pages();
+	void a_screen_reader_is_told_what_a_glyph_does();
 	void the_system_key_takes_the_settings_keys_place();
 	void the_switch_shows_over_a_field_while_the_panel_is_up();
 	void the_side_column_is_one_key_wide();
@@ -1039,6 +1041,32 @@ void softkeys_test::a_keyboard_walks_its_own_pages() {
 	/* And empty goes back to the default. */
 	QVERIFY(form.set_pages({}));
 	QCOMPARE(walked(form), walked(terminal));
+}
+
+/* Through the accessibility interface, which falls back to a button's text. */
+void softkeys_test::a_screen_reader_is_told_what_a_glyph_does() {
+	recording_target target;
+	sk_keyboard keyboard(&target);
+	QVERIFY(keyboard.set_pages({ QStringLiteral("letters"), QStringLiteral("editing") }));
+	const auto said = [](QObject *widget) {
+		QAccessibleInterface *about = QAccessible::queryAccessibleInterface(widget);
+		return about ? about->text(QAccessible::Name) : QString();
+	};
+	QCOMPARE(said(keyboard.group_button()), QStringLiteral("Show page: Editing"));
+	QCOMPARE(said(button_labelled(keyboard, QStringLiteral("q"))), QStringLiteral("q"));
+
+	QVERIFY(keyboard.show_page(QStringLiteral("editing")));
+	for (const sk_key_cap *key : keyboard.findChildren<sk_key_cap *>()) {
+		const QString name = said(const_cast<sk_key_cap *>(key));
+		QVERIFY2(!name.isEmpty(), qPrintable(key->text()));
+
+		/* Where a key's label is no word, its name is. */
+		if (QStringLiteral("\u2190\u2191\u2192\u2193\u00ab\u00bb").contains(key->text())) {
+			QVERIFY2(name.size() > 1 && name.at(0).isLetter(), qPrintable(name));
+		}
+	}
+	QCOMPARE(said(button_labelled(keyboard, QStringLiteral("\u00ab"))), QStringLiteral("Word back"));
+	QCOMPARE(said(button_labelled(keyboard, QStringLiteral("Hom"))), QStringLiteral("Home"));
 }
 
 void softkeys_test::the_system_key_takes_the_settings_keys_place() {

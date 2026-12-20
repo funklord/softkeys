@@ -49,6 +49,37 @@ namespace {
  */
 const int SK_KEY_MIN_WIDTH_DP = 12;
 
+/*
+ * What a screen reader says for a named key, or nothing where the label
+ * says it. Labels are cut to fit a phone -- Hom, PgU -- or are glyphs,
+ * and an arrow or a guillemet is read out as the character it is.
+ */
+QString spoken_name(const sk_key_t &key) {
+	if (key.kind == sk_key_t::KEY) {
+		switch (key.value) {
+		case Qt::Key_Left:      return sk_keyboard::tr("Left");
+		case Qt::Key_Right:     return sk_keyboard::tr("Right");
+		case Qt::Key_Up:        return sk_keyboard::tr("Up");
+		case Qt::Key_Down:      return sk_keyboard::tr("Down");
+		case Qt::Key_Home:      return sk_keyboard::tr("Home");
+		case Qt::Key_End:       return sk_keyboard::tr("End");
+		case Qt::Key_PageUp:    return sk_keyboard::tr("Page up");
+		case Qt::Key_PageDown:  return sk_keyboard::tr("Page down");
+		case Qt::Key_Backspace: return sk_keyboard::tr("Backspace");
+		case Qt::Key_Delete:    return sk_keyboard::tr("Delete");
+		case Qt::Key_Insert:    return sk_keyboard::tr("Insert");
+		case Qt::Key_Escape:    return sk_keyboard::tr("Escape");
+		default:                return QString();
+		}
+	}
+	if (key.kind == sk_key_t::CHORD && key.modifier == SK_MOD_CTRL) {
+		if (key.value == Qt::Key_Left) return sk_keyboard::tr("Word back");
+		if (key.value == Qt::Key_Right) return sk_keyboard::tr("Word forward");
+		if (key.value == Qt::Key_A) return sk_keyboard::tr("Select all");
+	}
+	return QString();
+}
+
 } /* namespace */
 
 sk_keyboard::sk_keyboard(sk_target *target, QWidget *parent)
@@ -425,6 +456,7 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 	if (key.kind == sk_key_t::SPACER) return;
 
 	sk_key_cap *button = make_button(key.label, grid->parentWidget());
+	button->setAccessibleName(spoken_name(key));
 	grid->addWidget(button, row, column, 1, key.span);
 
 	switch (key.kind) {
@@ -620,6 +652,7 @@ void sk_keyboard::rebuild() {
 	const int next = groups.isEmpty() ? 0 : (m_group + 1) % groups.size();
 	if (next >= 0 && next < groups.size()) {
 		m_group_button->setText(groups.at(next).button_label);
+		m_group_button->setAccessibleName(tr("Show page: %1").arg(groups.at(next).display_name));
 	}
 
 	fit_side_column();
