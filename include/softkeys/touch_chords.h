@@ -7,6 +7,7 @@
 #include <QPointer>
 
 class QAbstractButton;
+class QMouseEvent;
 class QTouchEvent;
 class QWidget;
 
@@ -52,6 +53,14 @@ public:
 	 */
 	void cancel();
 
+	/*
+	 * Whether to hear a press that a list of completions would take, and
+	 * give it to the key under it: a popup takes every press there is, so
+	 * each second letter typed into such a field closed its list instead
+	 * of being typed. On while the board is shown.
+	 */
+	void set_past_completions(bool on);
+
 signals:
 	void modifier_held(quint8 modifier);
 
@@ -72,12 +81,21 @@ private:
 	};
 
 	bool touch(QTouchEvent *event);
+	bool past_completions(QMouseEvent *event);
+	QAbstractButton *button_down() const;
 	QAbstractButton *button_at(const QPointF &global) const;
 	quint8 modifier_of(const QAbstractButton *button) const;
 	void release(finger_t &finger, const QPointF &global, bool cancelled);
 
 	QList<QPointer<QWidget>> m_boards;
 	QHash<int, finger_t> m_fingers;
+	QPointer<QAbstractButton> m_past_completions;
 };
+
+/*
+ * Whether this popup is the list of completions of the field being typed
+ * into, which stays open while that goes on, unlike a menu.
+ */
+bool sk_is_completion_list(const QWidget *popup);
 
 #endif /* SK_TOUCH_CHORDS_H */

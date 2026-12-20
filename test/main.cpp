@@ -1,8 +1,10 @@
 #include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
+#include <QCompleter>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -131,6 +133,7 @@ private slots:
 	void a_field_the_form_keyboard_covered_is_scrolled_back();
 	void the_system_keyboard_stays_down_only_where_softkeys_is();
 	void a_form_keyboard_leaves_room_on_a_phone_on_its_side();
+	void a_list_of_completions_takes_no_key_from_the_keyboard();
 	void the_editing_page_cuts_pastes_undoes_and_selects();
 	void pages_are_the_applications_choice();
 	void a_half_header_sits_above_the_keys_and_survives_a_rebuild();
@@ -670,6 +673,66 @@ void softkeys_test::a_form_keyboard_leaves_room_on_a_phone_on_its_side() {
 	QTRY_COMPARE(phone.form->keyboard()->style(), sk_catalog::STYLE_FULL);
 	phone.form->set_key_area_height(200);
 	QTRY_COMPARE(phone.form->keyboard()->findChild<sk_key_cap *>()->parentWidget()->height(), 200);
+}
+
+/* A completer's list is a popup, and a popup takes the next press. */
+void softkeys_test::a_list_of_completions_takes_no_key_from_the_keyboard() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	edit->setCompleter(new QCompleter({ QStringLiteral("qwerty"), QStringLiteral("qwertz") }, edit));
+	phone.column->addWidget(edit);
+	phone.column->addStretch(1);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QCoreApplication::processEvents();
+
+	QWindow *handle = phone.window.windowHandle();
+	for (const char *letter : { "q", "w", "e", "r" }) {
+		QAbstractButton *key = button_labelled(*phone.form, QString::fromLatin1(letter));
+		QVERIFY(key);
+		const QPoint at = key->mapTo(&phone.window, key->rect().center());
+		QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, at);
+		QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, at);
+		QTest::qWait(50);
+		QVERIFY2(QApplication::activePopupWidget(), letter);
+	}
+	QCOMPARE(edit->text(), QStringLiteral("qwer"));
+
+	/* Held until it has repeated with the list open, and let go of then. */
+	QAbstractButton *erase = button_labelled(*phone.form, QStringLiteral("Bksp"));
+	const QPoint at = erase->mapTo(&phone.window, erase->rect().center());
+	QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, at);
+	QTRY_COMPARE(edit->text(), QString());
+	QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, at);
+	QVERIFY(!erase->isDown());
+
+	/* A press in the list itself is the list's: it completes the word. */
+	button_labelled(*phone.form, QStringLiteral("q"))->click();
+	QTRY_VERIFY(QApplication::activePopupWidget());
+	QAbstractItemView *list = qobject_cast<QAbstractItemView *>(QApplication::activePopupWidget());
+	QVERIFY(list);
+	const QPoint second = list->visualRect(list->model()->index(1, 0)).center();
+	const QPoint global = list->viewport()->mapToGlobal(second);
+	QTest::mouseClick(handle, Qt::LeftButton, Qt::NoModifier, phone.window.mapFromGlobal(global));
+	QCOMPARE(edit->text(), QStringLiteral("qwertz"));
+
+	/* Also where the list hangs over the keys: what is on top is pressed. */
+	edit->clear();
+	phone.column->insertStretch(0, 1);
+	phone.column->itemAt(2)->spacerItem()->changeSize(0, 0);
+	phone.column->invalidate();
+	phone.column->setStretch(2, 0);
+	QCoreApplication::processEvents();
+	button_labelled(*phone.form, QStringLiteral("q"))->click();
+	QTRY_VERIFY(QApplication::activePopupWidget());
+	const QPoint over = list->viewport()->mapToGlobal(list->visualRect(list->model()->index(1, 0)).center());
+	const QPoint in_window = phone.window.mapFromGlobal(over);
+	QVERIFY(phone.form->geometry().contains(in_window));
+	QTest::mouseClick(handle, Qt::LeftButton, Qt::NoModifier, in_window);
+	QCOMPARE(edit->text(), QStringLiteral("qwertz"));
 }
 
 void softkeys_test::the_editing_page_cuts_pastes_undoes_and_selects() {

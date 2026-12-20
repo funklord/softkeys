@@ -247,6 +247,13 @@ and already counts the pan. Panned, the field being typed in sits just above
 the keyboard and is as wide as the window, so both corners covered it; the
 switch goes above such a field.
 
+**A list of completions took every press on the keyboard (2026-12-20).** It
+is a popup, and Qt gives a popup every press there is, so letters typed
+while it was open closed it and were lost: "qwer" came out "qer". fuzznet's
+fields for a name use such a list (qtkit's `qtkit_choice_edit`). While the
+keyboard is shown, `sk_touch_chords` takes a press over a key before the
+popup does, and leaves the list its own. Other popups close, as they should.
+
 ## 7. Open
 
 - **Licence:** none chosen; the holder's to decide.

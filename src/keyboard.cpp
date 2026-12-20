@@ -888,11 +888,13 @@ void sk_keyboard::apply_bottom_height() {
 
 void sk_keyboard::showEvent(QShowEvent *event) {
 	QWidget::showEvent(event);
+	m_touch->set_past_completions(true);
 	update_halves();
 }
 
 void sk_keyboard::hideEvent(QHideEvent *event) {
 	QWidget::hideEvent(event);
+	m_touch->set_past_completions(false);
 	update_halves();
 }
 

@@ -1,6 +1,7 @@
 #include "softkeys/touch_chords.h"
 
 #include <QAbstractButton>
+#include <QApplication>
 #include <QCoreApplication>
 #include <QMouseEvent>
 #include <QTouchEvent>
@@ -34,7 +35,85 @@ void sk_touch_chords::watch(QWidget *board) {
 	m_boards.append(board);
 }
 
+bool sk_is_completion_list(const QWidget *popup) {
+	const QWidget *focus = QApplication::focusWidget();
+	const QWidget *field = popup ? popup->focusProxy() : nullptr;
+	if (!focus || !field) return false;
+
+	/* An editable combo box and the line in it stand for each other. */
+	return field == focus || field->focusProxy() == focus || focus->focusProxy() == field;
+}
+
+void sk_touch_chords::set_past_completions(bool on) {
+	qApp->removeEventFilter(this);
+	if (on) qApp->installEventFilter(this);
+	else m_past_completions = nullptr;
+}
+
+/*
+ * A press over the board while the list is open goes to its key, which
+ * types into the field, and the list follows what is typed. The release
+ * goes where the press went even if that closed the list -- and to the key
+ * being held where the list opened under a finger already down.
+ */
+bool sk_touch_chords::past_completions(QMouseEvent *event) {
+	const QPointF global = event->globalPosition();
+	const QWidget *popup = QApplication::activePopupWidget();
+	const bool listed = sk_is_completion_list(popup);
+
+	switch (event->type()) {
+	case QEvent::MouseButtonPress:
+		m_past_completions = nullptr;
+		if (!listed || event->button() != Qt::LeftButton) return false;
+		if (popup->geometry().contains(global.toPoint())) return false;
+		m_past_completions = button_at(global);
+		break;
+	case QEvent::MouseButtonRelease:
+		if (!m_past_completions && listed) m_past_completions = button_down();
+		break;
+	case QEvent::MouseButtonDblClick:
+	case QEvent::MouseMove:
+		break;
+	default:
+		return false;
+	}
+	if (!m_past_completions) return false;
+
+	/* Qt says a second quick press twice, as a press and a double click. */
+	const QPointer<QAbstractButton> button = m_past_completions;
+	if (event->type() == QEvent::MouseButtonRelease) m_past_completions = nullptr;
+	if (event->type() != QEvent::MouseButtonDblClick) send_mouse(button, event->type(), global);
+	event->accept();
+	return true;
+}
+
+QAbstractButton *sk_touch_chords::button_down() const {
+	for (const QPointer<QWidget> &board : m_boards) {
+		if (!board) continue;
+		for (QAbstractButton *button : board->findChildren<QAbstractButton *>()) {
+			if (button->isDown()) return button;
+		}
+	}
+	return nullptr;
+}
+
 bool sk_touch_chords::eventFilter(QObject *watched, QEvent *event) {
+	/*
+	 * At the window, which is before Qt gives the press to the popup. Not
+	 * again at the widgets, where send_mouse's own events arrive.
+	 */
+	if (watched->isWindowType()) {
+		switch (event->type()) {
+		case QEvent::MouseButtonPress:
+		case QEvent::MouseButtonDblClick:
+		case QEvent::MouseMove:
+		case QEvent::MouseButtonRelease:
+			return past_completions(static_cast<QMouseEvent *>(event));
+		default:
+			return false;
+		}
+	}
+
 	bool ours = false;
 	for (const QPointer<QWidget> &board : m_boards) {
 		if (board == watched) ours = true;
