@@ -8,3 +8,4 @@ moc_*
 /softkeys-tests
 /build-mk/
 /.claude/go.md
+/libsoftkeys.a
