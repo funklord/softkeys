@@ -175,7 +175,11 @@ void sk_form_keyboard::refresh() {
 
 	QWidget *field = g_in_use ? focused_field() : nullptr;
 	const bool wanted = field != nullptr;
-	if (wanted) choose_page(field);
+	if (wanted) {
+		/* Another window's script key or a setting may have moved it. */
+		m_keyboard->follow_catalog();
+		choose_page(field);
+	}
 	if (wanted == !isHidden()) return;
 
 	/*

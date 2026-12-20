@@ -2740,6 +2740,7 @@ sk_catalog::sk_catalog() {
 }
 
 void sk_catalog::rebuild() {
+	++m_revision;
 	m_groups.clear();
 	m_full.clear();
 

@@ -84,6 +84,13 @@ public:
 	 */
 	void rebuild_keys() { rebuild(); }
 
+	/*
+	 * The same, only where the keys are older than the catalog: the layout,
+	 * the script and the default pages are the application's, and another
+	 * keyboard, or a setting, may have changed them since.
+	 */
+	void follow_catalog();
+
 	sk_catalog::style_t style() const { return m_style; }
 
 	/*
@@ -247,6 +254,7 @@ private:
 	QStringList m_pages;
 
 	int m_group;
+	int m_catalog_revision = 0;
 	sk_catalog::style_t m_style;
 
 	QList<QAbstractButton *> m_modifier_buttons;

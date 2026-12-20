@@ -130,6 +130,7 @@ private slots:
 	void a_named_key_carries_the_text_a_keyboard_would();
 	void the_applications_shortcuts_fire_and_the_fields_do_not();
 	void the_letters_follow_the_systems_language_until_chosen();
+	void form_keyboards_agree_on_layout_and_script();
 	void the_switch_is_drawn_in_the_palettes_ink();
 	void a_form_gets_its_keyboard_from_one_widget();
 	void a_form_keyboard_serves_every_kind_of_field();
@@ -437,6 +438,47 @@ void softkeys_test::the_letters_follow_the_systems_language_until_chosen() {
 	sk_form_keyboard form(&window);
 	QCOMPARE(sk_keyboard_layout(), QStringLiteral("us-intl"));
 	QVERIFY(button_labelled(form, QStringLiteral("[")));
+}
+
+/*
+ * The script key in a dialog, and a layout picked in the settings, reach
+ * the window's keyboard by the time it is typed on again.
+ */
+void softkeys_test::form_keyboards_agree_on_layout_and_script() {
+	choice_restored restore;
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("ru")));
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	phone.column->addWidget(edit);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(button_labelled(*phone.form, QStringLiteral("q")));
+	const QString russian = QStringLiteral("\u0439");
+	{
+		form_window dialog;
+		QLineEdit *name = new QLineEdit;
+		dialog.column->addWidget(name);
+		QVERIFY(dialog.show());
+		name->setFocus();
+		dialog.form->findChild<QAbstractButton *>(QStringLiteral("keyboard-script"))->click();
+		QVERIFY(button_labelled(*dialog.form, russian));
+	}
+	phone.window.activateWindow();
+	QVERIFY(QTest::qWaitForWindowActive(&phone.window));
+	edit->setFocus();
+	QTRY_VERIFY(phone.form->isVisible());
+	QVERIFY(button_labelled(*phone.form, russian));
+
+	/* And back with one press, not with a first that seems to do nothing. */
+	phone.form->findChild<QAbstractButton *>(QStringLiteral("keyboard-script"))->click();
+	QVERIFY(button_labelled(*phone.form, QStringLiteral("q")));
+
+	phone.form->dismiss();
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("se")));
+	edit->setFocus();
+	QVERIFY(button_labelled(*phone.form, QStringLiteral("\u00e5")));
+	QVERIFY(sk_set_keyboard_layout(QString()));
 }
 
 void softkeys_test::the_switch_is_drawn_in_the_palettes_ink() {

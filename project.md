@@ -138,6 +138,9 @@ key on this one switches back.
      chooses a layout; the empty id gives that choice up, for a setting's
      "Default". A terminal's keyboard, which nobody asks to follow, stays
      US International.
+   - the layout, the script and the pages are one per application too, so a
+     form keyboard draws its keys again when it is next typed on if another
+     window or a setting changed them (`sk_keyboard::follow_catalog`).
    The choice of keyboard is one per application, so a dialog follows its
    window. **Rejected: one object serving every window by itself**, dialogs
    included, since it would have to alter layouts it does not own; a dialog

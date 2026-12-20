@@ -366,6 +366,9 @@ public:
 	 */
 	void rebuild();
 
+	/* Counts the rebuilds, so a keyboard can tell whether its keys are old. */
+	int revision() const { return m_revision; }
+
 	/*
 	 * The compact groups for a keyboard with pages of its own, from the
 	 * same build as all(): the named pages in that order, then the
@@ -381,6 +384,7 @@ private:
 	/* Every compact page, chosen or not, and the fourth page unlabelled. */
 	QList<sk_group_t> m_pool;
 	sk_group_t m_outer;
+	int m_revision = 0;
 };
 
 /*

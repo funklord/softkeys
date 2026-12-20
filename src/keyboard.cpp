@@ -566,7 +566,12 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 	}
 }
 
+void sk_keyboard::follow_catalog() {
+	if (m_catalog_revision != sk_catalog::instance().revision()) rebuild();
+}
+
 void sk_keyboard::rebuild() {
+	m_catalog_revision = sk_catalog::instance().revision();
 	refresh_script_button();
 
 	m_modifier_buttons.clear();
