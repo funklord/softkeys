@@ -702,7 +702,13 @@ void sk_keyboard::rebuild() {
 	}
 
 	const QList<sk_group_t> &groups = walked_groups();
-	if (m_group < 0 || m_group >= groups.size()) return;
+	if (groups.isEmpty()) return;
+
+	/*
+	 * The page shown may be gone: the fourth is there for some layouts
+	 * only. The letters then, not a keyboard with no keys on it.
+	 */
+	if (m_group < 0 || m_group >= groups.size()) m_group = 0;
 
 	const sk_group_t &group = groups.at(m_group);
 

@@ -190,6 +190,7 @@ private slots:
 	void a_form_types_every_letter_of_its_language();
 	void an_accent_waits_for_its_letter();
 	void a_terminals_quotes_are_typed_at_once();
+	void a_page_that_goes_away_leaves_the_letters();
 	void shift_and_tab_go_back_in_a_table();
 	void ctrl_is_about_the_key_in_any_script();
 	void the_editing_page_cuts_pastes_undoes_and_selects();
@@ -1323,6 +1324,18 @@ void softkeys_test::a_terminals_quotes_are_typed_at_once() {
 	quote->click();
 	QCOMPARE(target.texts.size(), 1);
 	QCOMPARE(target.texts.first().first, QStringLiteral("'"));
+}
+
+void softkeys_test::a_page_that_goes_away_leaves_the_letters() {
+	layout_restored layout;
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("ru")));
+	sk_set_latin_mode(false);
+	recording_target target;
+	sk_keyboard keyboard(&target);
+	QVERIFY(keyboard.show_page(QStringLiteral("outer")));
+	keyboard.findChild<QAbstractButton *>(QStringLiteral("keyboard-script"))->click();
+	QCOMPARE(keyboard.group_id(), QStringLiteral("letters"));
+	QVERIFY(!keyboard.findChildren<sk_key_cap *>().isEmpty());
 }
 
 void softkeys_test::shift_and_tab_go_back_in_a_table() {
