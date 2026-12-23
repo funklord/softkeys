@@ -489,6 +489,20 @@ void softkeys_test::the_letters_follow_the_systems_language_until_chosen() {
 	QVERIFY(!sk_set_keyboard_layout(QStringLiteral("no such")));
 	QCOMPARE(sk_keyboard_layout(), QStringLiteral("dk"));
 
+	/* A form is written in its language, and a dialog's keeps the script. */
+	sk_follow_languages({ QStringLiteral("el-GR") });
+	QVERIFY(!sk_latin_mode());
+	sk_set_latin_mode(true);
+	sk_follow_languages({ QStringLiteral("el-GR") });
+	QVERIFY(sk_latin_mode());
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("ru")));
+	QVERIFY(sk_latin_mode());
+
+	/* Given up, it is the language's again, in its script. */
+	QVERIFY(sk_set_keyboard_layout(QString()));
+	QCOMPARE(sk_keyboard_layout(), QStringLiteral("gr"));
+	QVERIFY(!sk_latin_mode());
+
 	/* A form keyboard asks the system, which is C here, so the default. */
 	QWidget window;
 	sk_form_keyboard form(&window);

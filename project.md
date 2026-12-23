@@ -136,7 +136,8 @@ key on this one switches back.
    - the letters are those of the system's language (`sk_follow_languages`),
      so a Swedish phone has its three without AltGr, until the application
      chooses a layout; the empty id gives that choice up, for a setting's
-     "Default". A terminal's keyboard, which nobody asks to follow, stays
+     "Default". A Greek or Russian one opens in its own script, where a layout
+     chosen for a terminal opens in Latin. A terminal's keyboard, which nobody asks to follow, stays
      US International.
    - the layout, the script and the pages are one per application too, so a
      form keyboard draws its keys again when it is next typed on if another

@@ -3315,8 +3315,18 @@ bool use_layout(const QString &id);
 bool sk_set_keyboard_layout(const QString &id) {
 	if (id.isEmpty()) {
 		g_layout_chosen = false;
-		return use_layout(g_default_layout.isEmpty() ? QLatin1String(SK_LAYOUTS[0].id)
-		                                             : g_default_layout);
+		if (g_default_layout.isEmpty()) return use_layout(QLatin1String(SK_LAYOUTS[0].id));
+
+		/*
+		 * In its own script: only a form asks for the language's, and
+		 * what is written there is that language and not a command. Only
+		 * where this changes the layout, since every window with a form
+		 * asks and the script key may have been pressed since.
+		 */
+		const bool same = g_default_layout == sk_keyboard_layout();
+		if (!use_layout(g_default_layout)) return false;
+		if (!same) sk_set_latin_mode(false);
+		return true;
 	}
 	if (!use_layout(id)) return false;
 	g_layout_chosen = true;

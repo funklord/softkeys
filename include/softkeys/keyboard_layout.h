@@ -276,9 +276,10 @@ bool sk_compact_pages_valid(const QStringList &ids, QString *why = nullptr);
  * toggle should be offered at all -- a Swedish keyboard has no second
  * script to reach and must not be given a button that does nothing.
  *
- * Latin mode is ON by default and reset to ON whenever the layout
- * changes: a terminal is written in Latin, so that is what a non-Latin
- * layout opens in, and its own script is one tap away.
+ * Latin mode is ON by default and reset to ON whenever a layout is
+ * chosen: a terminal is written in Latin, so that is what a non-Latin
+ * layout opens in, and its own script is one tap away. One that comes from
+ * sk_follow_languages, which is a form's, opens in its own script.
  */
 bool sk_layout_has_latin();
 bool sk_latin_mode();
