@@ -44,6 +44,16 @@ void sk_focus_target::key(int qt_key, quint8 modifiers) {
 	 * key typed there.
 	 */
 	m_modifiers.spend();
+
+	/*
+	 * Shift and Tab is a key of its own, as from a physical keyboard. A
+	 * form takes either, but a table's cell looks at the key alone and
+	 * went forward, and a text edit put a tab in.
+	 */
+	if (qt_key == Qt::Key_Tab && (all & SK_MOD_SHIFT)) {
+		send(Qt::Key_Backtab, all, QString());
+		return;
+	}
 	send(qt_key, all, chord ? QString() : text_of(qt_key));
 }
 

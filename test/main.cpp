@@ -190,6 +190,7 @@ private slots:
 	void a_form_types_every_letter_of_its_language();
 	void an_accent_waits_for_its_letter();
 	void a_terminals_quotes_are_typed_at_once();
+	void shift_and_tab_go_back_in_a_table();
 	void ctrl_is_about_the_key_in_any_script();
 	void the_editing_page_cuts_pastes_undoes_and_selects();
 	void pages_are_the_applications_choice();
@@ -1322,6 +1323,22 @@ void softkeys_test::a_terminals_quotes_are_typed_at_once() {
 	quote->click();
 	QCOMPARE(target.texts.size(), 1);
 	QCOMPARE(target.texts.first().first, QStringLiteral("'"));
+}
+
+void softkeys_test::shift_and_tab_go_back_in_a_table() {
+	QTableWidget table(2, 3);
+	for (int column = 0; column < 3; ++column) table.setItem(0, column, new QTableWidgetItem);
+	table.show();
+	table.activateWindow();
+	QVERIFY(QTest::qWaitForWindowActive(&table));
+	table.setCurrentCell(0, 1);
+	table.editItem(table.item(0, 1));
+	sk_focus_target target;
+	target.modifiers().cycle(SK_MOD_SHIFT);
+	target.key(Qt::Key_Tab, SK_MOD_NONE);
+	QCOMPARE(table.currentColumn(), 0);
+	target.key(Qt::Key_Tab, SK_MOD_NONE);
+	QCOMPARE(table.currentColumn(), 1);
 }
 
 void softkeys_test::ctrl_is_about_the_key_in_any_script() {
