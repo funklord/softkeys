@@ -10,6 +10,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPointer>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -191,6 +192,9 @@ private slots:
 	void an_accent_waits_for_its_letter();
 	void a_terminals_quotes_are_typed_at_once();
 	void a_page_that_goes_away_leaves_the_letters();
+	void a_form_keyboard_leaves_with_a_menu_button();
+	void a_field_made_editable_gets_the_keyboard();
+	void a_number_keeps_its_page_as_the_window_turns();
 	void shift_and_tab_go_back_in_a_table();
 	void ctrl_is_about_the_key_in_any_script();
 	void the_editing_page_cuts_pastes_undoes_and_selects();
@@ -1336,6 +1340,73 @@ void softkeys_test::a_page_that_goes_away_leaves_the_letters() {
 	keyboard.findChild<QAbstractButton *>(QStringLiteral("keyboard-script"))->click();
 	QCOMPARE(keyboard.group_id(), QStringLiteral("letters"));
 	QVERIFY(!keyboard.findChildren<sk_key_cap *>().isEmpty());
+}
+
+void softkeys_test::a_form_keyboard_leaves_with_a_menu_button() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	QPushButton *more = new QPushButton(QStringLiteral("More"));
+	QMenu menu;
+	menu.addAction(QStringLiteral("One"));
+	more->setMenu(&menu);
+	phone.column->addWidget(edit);
+	phone.column->addWidget(more);
+	phone.column->addStretch(1);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+
+	QTimer::singleShot(200, &menu, [&] { menu.close(); });
+	QTest::mousePress(more, Qt::LeftButton);
+	more->setFocus();
+	QTRY_VERIFY(!menu.isVisible());
+	QTest::mouseRelease(more, Qt::LeftButton);
+	QTRY_VERIFY(!phone.form->isVisible());
+}
+
+void softkeys_test::a_field_made_editable_gets_the_keyboard() {
+	choice_restored restore;
+	form_window phone;
+	QPlainTextEdit *note = new QPlainTextEdit;
+	note->setReadOnly(true);
+	QLineEdit *line = new QLineEdit;
+	phone.column->addWidget(note);
+	phone.column->addWidget(line);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	note->setFocus();
+	QCoreApplication::processEvents();
+	QVERIFY(!phone.form->isVisible());
+	note->setReadOnly(false);
+	QTRY_VERIFY(phone.form->isVisible());
+	note->setReadOnly(true);
+	QTRY_VERIFY(!phone.form->isVisible());
+
+	/* Hints have no event; the next tap on the field finds them. */
+	line->setFocus();
+	QVERIFY(phone.form->isVisible());
+	line->setInputMethodHints(Qt::ImhDigitsOnly);
+	QTest::mouseClick(line, Qt::LeftButton);
+	QTRY_COMPARE(phone.form->keyboard()->group_id(), QStringLiteral("numbers"));
+}
+
+void softkeys_test::a_number_keeps_its_page_as_the_window_turns() {
+	choice_restored restore;
+	form_window phone(QSize(900, 700));
+	phone.form->set_style(sk_catalog::STYLE_FULL);
+	QSpinBox *count = new QSpinBox;
+	phone.column->addWidget(count);
+	phone.column->addStretch(1);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	count->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QCOMPARE(phone.form->keyboard()->style(), sk_catalog::STYLE_FULL);
+	phone.window.resize(400, 900);
+	QTRY_COMPARE(phone.form->keyboard()->style(), sk_catalog::STYLE_COMPACT);
+	QCOMPARE(phone.form->keyboard()->group_id(), QStringLiteral("numbers"));
 }
 
 void softkeys_test::shift_and_tab_go_back_in_a_table() {

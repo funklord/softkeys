@@ -173,8 +173,13 @@ void sk_form_keyboard::refresh() {
 	 * A combo box's list or a context menu takes the focus while it is
 	 * open and gives it back: not a field left, and hiding for it would
 	 * move the window about under the popup.
+	 *
+	 * Asked again when it closes, since a button's menu takes no focus and
+	 * gives none back: the button did, and the keyboard was left standing.
 	 */
-	if (QApplication::activePopupWidget()) return;
+	watch(m_focus, QApplication::focusWidget());
+	watch(m_popup, QApplication::activePopupWidget());
+	if (m_popup) return;
 
 	QWidget *field = g_in_use ? focused_field() : nullptr;
 	const bool wanted = field != nullptr;
@@ -202,6 +207,16 @@ void sk_form_keyboard::refresh() {
 	if (wanted) QTimer::singleShot(0, this, [this] { reveal_field(); });
 }
 
+void sk_form_keyboard::watch(QPointer<QWidget> &watched, QWidget *widget) {
+	if (watched == widget) return;
+	QWidget *const before = watched;
+	watched = widget;
+	if (before && before != m_window && before != m_focus && before != m_popup) {
+		before->removeEventFilter(this);
+	}
+	if (widget && widget != m_window) widget->installEventFilter(this);
+}
+
 void sk_form_keyboard::wait_for_release() {
 	if (m_waiting) return;
 	m_waiting = true;
@@ -221,6 +236,17 @@ bool sk_form_keyboard::eventFilter(QObject *watched, QEvent *event) {
 		qApp->removeEventFilter(this);
 		QTimer::singleShot(0, this, [this] { refresh(); });
 	}
+	/*
+	 * The menu is gone; or the widget with the focus was made editable, or
+	 * tapped, which is how somebody asks for the keyboard and the only
+	 * notice there is that its hints have changed.
+	 */
+	const QEvent::Type type = event->type();
+	if ((watched == m_popup && type == QEvent::Hide)
+	            || (watched == m_focus && (type == QEvent::ReadOnlyChange
+	                                       || type == QEvent::MouseButtonRelease))) {
+		QTimer::singleShot(0, this, [this] { refresh(); });
+	}
 	if (watched == m_window && event->type() == QEvent::Resize && !isHidden()) {
 		fit();
 		QTimer::singleShot(0, this, [this] { reveal_field(); });
@@ -235,7 +261,10 @@ void sk_form_keyboard::fit() {
 	if (style == sk_catalog::STYLE_FULL && m_window->width() < SK_FULL_KEYBOARD_MIN_DP) {
 		style = sk_catalog::STYLE_COMPACT;
 	}
-	m_keyboard->set_style(style);
+	if (style != m_keyboard->style()) {
+		m_keyboard->set_style(style);   /* which opens on the letters */
+		if (m_numeric) m_keyboard->show_page(QStringLiteral("numbers"));
+	}
 
 	int height = m_chosen_height;
 	if (height <= 0) {

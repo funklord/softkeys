@@ -331,6 +331,13 @@ or Cyrillic key is the Latin one in its place, so undo is where it is on a
 Russian board. In terminals too, where Ctrl and a Cyrillic letter meant
 nothing.
 
+**What a form keyboard did not hear of (2026-12-23).** It asked whether to
+show when the focus moved, and three things change the answer without that: a
+button's menu closing, which left it standing over no field; a field made
+editable while it has the focus; and a field's hints, which have no event and
+are read at the next tap. And turning to a page that is gone, the fourth of a
+layout just left, drew a keyboard with no keys.
+
 ## 7. Open
 
 - **Licence:** none chosen; the holder's to decide.

@@ -93,6 +93,7 @@ private:
 	/* Show or hide, from the focus and the choice now. */
 	void refresh();
 	void wait_for_release();
+	void watch(QPointer<QWidget> &watched, QWidget *widget);
 	void fit();
 	void choose_page(QWidget *field);
 	void reveal_field();
@@ -106,6 +107,10 @@ private:
 	int m_chosen_height = 0;
 	bool m_numeric = false;
 	bool m_waiting = false;
+
+	/* The widget with the focus, which may become a field, and what is over it. */
+	QPointer<QWidget> m_focus;
+	QPointer<QWidget> m_popup;
 };
 
 #endif /* SK_FORM_KEYBOARD_H */
