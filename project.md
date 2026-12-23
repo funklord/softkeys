@@ -301,6 +301,36 @@ outside a 33dp key was not typed. Further off is still a change of mind.
 scrolled back into view in a `QScrollArea` alone, and a table or a list is
 not one.
 
+**Accents (2026-12-23).** A Spanish, Portuguese or Greek form could not type
+its own language: the tables hold each dead key as the character it stands
+for alone, so the acute and then a gave `'a`, and there was no a-acute on
+any page. BeerSSH had left composing for later as fidelity (its sec 6.2),
+which is right for a shell and wrong for a form. So it is the keyboard's
+choice, `sk_keyboard::set_dead_keys`: a form's composes, and a terminal's
+types a quote or a tilde at once, as the holder decided for it.
+- An accent waits, and the keys show what each would type. With the space bar
+  or twice it is typed alone; before a letter that has no such form both are,
+  as Windows does; Backspace takes it back.
+- Which keys are dead is read from xkeyboard-config through libxkbcommon
+  (`SK_DEAD_KEYS`). The letters are Unicode's own composition, so there is no
+  table of them to be wrong.
+- **An accent has to be on the letters page.** Most layouts have theirs there
+  or on AltGr there. Portuguese, Czech and Slovak do not, and an accent key
+  changes places with a symbol; the Nordic four get the acute and the grave on
+  AltGr with P, Finnish a caron on L. Rejected: a page for them, five taps to
+  an e-acute; and AltGr alone, which has one place on an a and Portuguese
+  needs four.
+- Shift locked gives the capital of a letter whose Shift is another character,
+  as Caps Lock does, since an Italian E-grave has no other way.
+`a_form_types_every_letter_of_its_language` holds eighteen languages to their
+alphabets, on both keyboards. Not reachable: the Swiss capital C-cedilla on
+the full keyboard.
+
+**Ctrl is about the key, not its letter (2026-12-23).** With Ctrl on, a Greek
+or Cyrillic key is the Latin one in its place, so undo is where it is on a
+Russian board. In terminals too, where Ctrl and a Cyrillic letter meant
+nothing.
+
 ## 7. Open
 
 - **Licence:** none chosen; the holder's to decide.

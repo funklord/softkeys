@@ -144,6 +144,21 @@ public:
 	QStringList pages() const { return m_pages; }
 
 	/*
+	 * Whether the layout's accent keys work as on its own board: pressed,
+	 * one waits for the letter and goes on it, and the keys show what each
+	 * would type; with the space bar, or twice, it is typed alone. Shift
+	 * locked then also gives the capital of a letter whose Shift is another
+	 * character, as Caps Lock does: a French e-acute has no other way.
+	 *
+	 * False at the start, as a terminal wants it: a quote or a tilde is
+	 * typed at once there (softkeys' project.md sec 6, "Accents").
+	 */
+	void set_dead_keys(bool on);
+
+	/* Forgets an accent waiting for its letter: that was for another field. */
+	void drop_accent();
+
+	/*
 	 * The key back to the system keyboard, in the settings key's place,
 	 * for an application that switched to this keyboard from that one
 	 * (softkeys' project.md sec 4). Off by default.
@@ -192,6 +207,10 @@ protected:
 
 private:
 	void rebuild();
+	bool shift_on() const;
+	QChar char_of(const sk_key_t &key) const;
+	void type(const sk_key_t &key);
+	bool key_took_accent(int qt_key);
 
 	/* The groups the side button walks: this keyboard's pages, or the default. */
 	QList<sk_group_t> walked_groups() const;
@@ -258,6 +277,8 @@ private:
 	sk_side_button *m_script_button;
 	QAbstractButton *m_system_button;
 	QStringList m_pages;
+	bool m_dead_keys = false;
+	QString m_accents;   /* pressed, and waiting for their letter */
 
 	int m_group;
 	int m_catalog_revision = 0;

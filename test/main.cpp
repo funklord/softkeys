@@ -115,6 +115,14 @@ void hold_without_repeating(QWidget &keyboard) {
 	for (sk_key_cap *key : keyboard.findChildren<sk_key_cap *>()) key->setAutoRepeatDelay(60000);
 }
 
+/* The layout and script are the application's too. */
+struct layout_restored {
+	~layout_restored() {
+		sk_set_keyboard_layout(QString());
+		sk_follow_languages({});
+	}
+};
+
 /* Fingers on a window, by number, each on the middle of a key. */
 struct thumbs {
 	QWidget &window;
@@ -178,6 +186,11 @@ private slots:
 	void a_key_let_go_of_under_one_finger_stays_let_go();
 	void a_finger_that_drifts_off_a_keys_edge_still_types();
 	void a_cell_being_edited_stays_in_view();
+	void a_form_types_every_letter_of_its_language_data();
+	void a_form_types_every_letter_of_its_language();
+	void an_accent_waits_for_its_letter();
+	void a_terminals_quotes_are_typed_at_once();
+	void ctrl_is_about_the_key_in_any_script();
 	void the_editing_page_cuts_pastes_undoes_and_selects();
 	void pages_are_the_applications_choice();
 	void a_half_header_sits_above_the_keys_and_survives_a_rebuild();
@@ -1136,6 +1149,193 @@ void softkeys_test::a_cell_being_edited_stays_in_view() {
 	         qPrintable(QString::number(editor->geometry().center().y())));
 	button_labelled(*phone.form, QStringLiteral("q"))->click();
 	QCOMPARE(editor->text(), QStringLiteral("q"));
+}
+
+void softkeys_test::a_form_types_every_letter_of_its_language_data() {
+	QTest::addColumn<QString>("layout");
+	QTest::addColumn<QString>("letters");
+
+	/* The small letters past a to z; the capitals are asked of each too. */
+	const QList<QPair<QString, QString>> languages = {
+		{ QStringLiteral("se"), QString::fromUtf8("\u00e5\u00e4\u00f6\u00e9") },
+		{ QStringLiteral("no"), QString::fromUtf8("\u00e6\u00f8\u00e5\u00e9\u00e8\u00ea\u00f3\u00f2\u00f4\u00e0") },
+		{ QStringLiteral("dk"), QString::fromUtf8("\u00e6\u00f8\u00e5\u00e9") },
+		{ QStringLiteral("fi"), QString::fromUtf8("\u00e5\u00e4\u00f6\u00e9\u0161\u017e") },
+		{ QStringLiteral("nl"), QString::fromUtf8("\u00e9\u00e8\u00eb\u00ea\u00ef\u00f3\u00f6\u00fc\u00ed") },
+		{ QStringLiteral("es"), QString::fromUtf8("\u00e1\u00e9\u00ed\u00f3\u00fa\u00fc\u00f1") },
+		{ QStringLiteral("pt"), QString::fromUtf8("\u00e3\u00f5\u00e2\u00ea\u00f4\u00e1\u00e9\u00ed\u00f3\u00fa\u00e0\u00e7") },
+		{ QStringLiteral("ch"), QString::fromUtf8("\u00e4\u00f6\u00fc\u00e9\u00e8\u00e0\u00e2\u00ea\u00ee\u00f4\u00fb\u00eb\u00ef") },
+		{ QStringLiteral("pl"), QString::fromUtf8("\u0105\u0107\u0119\u0142\u0144\u00f3\u015b\u017a\u017c") },
+		{ QStringLiteral("de"), QString::fromUtf8("\u00e4\u00f6\u00fc\u00df\u00e9") },
+		{ QStringLiteral("fr"), QString::fromUtf8("\u00e2\u00ea\u00ee\u00f4\u00fb\u00eb\u00ef\u00fc\u00e9\u00e8\u00e0\u00e7\u00f9") },
+		{ QStringLiteral("be"), QString::fromUtf8("\u00e2\u00ea\u00ee\u00f4\u00fb\u00eb\u00ef\u00fc\u00e9\u00e8\u00e0\u00e7\u00f9") },
+		{ QStringLiteral("it"), QString::fromUtf8("\u00e0\u00e8\u00e9\u00ec\u00f2\u00f9") },
+		{ QStringLiteral("cz"), QString::fromUtf8("\u00e1\u010d\u010f\u00e9\u011b\u00ed\u0148\u00f3\u0159\u0161\u0165\u00fa\u016f\u00fd\u017e") },
+		{ QStringLiteral("sk"), QString::fromUtf8("\u00e1\u00e4\u010d\u010f\u00e9\u00ed\u013a\u013e\u0148\u00f3\u00f4\u0155\u0161\u0165\u00fa\u00fd\u017e") },
+		{ QStringLiteral("is"), QString::fromUtf8("\u00e1\u00e9\u00ed\u00f3\u00fa\u00fd\u00f0\u00fe\u00e6\u00f6") },
+		{ QStringLiteral("hu"), QString::fromUtf8("\u00e1\u00e9\u00ed\u00f3\u00f6\u0151\u00fa\u00fc\u0171") },
+		{ QStringLiteral("gr"), QString::fromUtf8("\u03ac\u03ad\u03ae\u03af\u03cc\u03cd\u03ce\u03ca\u03cb\u0390\u03b0\u03b1\u03c9") },
+	};
+	for (const auto &language : languages) {
+		QTest::addRow("%s", qPrintable(language.first)) << language.first << language.second;
+	}
+}
+
+/*
+ * By what the keys send and compose, at every level, on the compact pages a
+ * form has and on the full keyboard.
+ */
+void softkeys_test::a_form_types_every_letter_of_its_language() {
+	QFETCH(QString, layout);
+	QFETCH(QString, letters);
+	layout_restored restore;
+	QVERIFY(sk_set_keyboard_layout(layout));
+	if (!sk_layout_has_latin()) sk_set_latin_mode(false);
+
+	const QStringList pages = { QStringLiteral("letters"), QStringLiteral("editing"),
+	                            QStringLiteral("numbers") };
+	const sk_catalog &catalog = sk_catalog::instance();
+	QStringList compact_ids;
+	for (const bool full : { false, true }) {
+		const QList<sk_group_t> groups = full ? catalog.all(sk_catalog::STYLE_FULL)
+		                                      : catalog.compact_groups(pages, true);
+		QSet<QChar> plain;
+		QString accents;
+		for (const sk_group_t &group : groups) {
+			if (!full) compact_ids.append(group.id);
+			int width = -1;
+			for (const QList<sk_key_t> &row : group.rows) {
+				int columns = 0;
+				for (const sk_key_t &key : row) {
+					columns += key.span;
+					if (key.kind != sk_key_t::TEXT) continue;
+					for (int level = 0; level < 4; ++level) {
+						const QChar at = sk_keyboard_char(key, level & 1, level & 2);
+						if (sk_key_is_accent(key, level & 1, level & 2)) accents.append(at);
+						else plain.insert(at);
+					}
+					plain.insert(QChar(uint(key.value)).toUpper());   /* Shift locked */
+				}
+				QCOMPARE(columns, group.columns);
+				width = columns;
+			}
+			QVERIFY(width > 0);
+		}
+
+		QSet<QChar> typed = plain;
+		for (const QChar one : std::as_const(accents)) {
+			for (const QChar base : std::as_const(plain)) {
+				typed.insert(sk_accented(QString(one), base));
+				for (const QChar two : std::as_const(accents)) {
+					if (one != two) typed.insert(sk_accented(QString(one) + two, base));
+				}
+			}
+		}
+		QString missing;
+		for (const QChar letter : std::as_const(letters)) {
+			if (!typed.contains(letter)) missing.append(letter);
+			const QChar capital = letter.toUpper();
+			if (!typed.contains(capital)) missing.append(capital);
+		}
+		QVERIFY2(missing.isEmpty(), qPrintable((full ? "full: " : "compact: ") + missing));
+
+		/* And the plain characters a program or an address is written in. */
+		for (ushort c = 0x21; c < 0x7f; ++c) {
+			const bool there = typed.contains(QChar(c)) || accents.contains(QChar(c));
+			if (sk_layout_has_latin()) QVERIFY2(there, qPrintable(QString(QChar(c))));
+		}
+	}
+
+	/* No page more than a terminal has, but for the circumflex of the Swiss. */
+	bool had = layout == QStringLiteral("ch");
+	for (const sk_group_t &group : catalog.compact_groups(pages)) had = had || group.id == QStringLiteral("outer");
+	QVERIFY(had || !compact_ids.contains(QStringLiteral("outer")));
+}
+
+void softkeys_test::an_accent_waits_for_its_letter() {
+	choice_restored restore;
+	layout_restored layout;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	QLineEdit *other = new QLineEdit;
+	phone.column->addWidget(edit);
+	phone.column->addWidget(other);
+	phone.column->addStretch(1);
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("es")));
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	const auto tap = [&](const char *label) {
+		QAbstractButton *key = button_labelled(*phone.form, QString::fromUtf8(label));
+		if (!key) qWarning("no key %s", label);
+		else key->click();
+	};
+
+	/* The keys show what they would type, and the accent is not a quote. */
+	tap("\u00b4");
+	QCOMPARE(edit->text(), QString());
+	QVERIFY(button_labelled(*phone.form, QString(QChar(0x00e1))));
+	tap("\u00e1");
+	QCOMPARE(edit->text(), QString(QChar(0x00e1)));
+	QVERIFY(button_labelled(*phone.form, QStringLiteral("a")));
+
+	/* A capital, the accent on Shift, and both. */
+	tap("\u00b4"); tap("Shift"); tap("\u00c9");
+	tap("Shift"); tap("\u00a8"); tap("\u00fc");
+	QCOMPARE(edit->text(), QStringLiteral("\u00e1\u00c9\u00fc"));
+
+	/* Alone: with the space bar, or twice. No letter takes it: both. */
+	edit->clear();
+	tap("\u00b4"); tap("space");
+	tap("\u00b4"); tap("\u00b4");
+	tap("\u00b4"); tap("t");
+	QCOMPARE(edit->text(), QStringLiteral("'''t"));
+
+	/* Backspace takes back the accent and not the letter before it. */
+	tap("\u00b4"); tap("Bksp"); tap("a");
+	QCOMPARE(edit->text(), QStringLiteral("'''ta"));
+
+	/* It was for this field and is not for the next. */
+	tap("\u00b4");
+	other->setFocus();
+	tap("a");
+	QCOMPARE(other->text(), QStringLiteral("a"));
+
+	/* Shift locked gives a capital where Shift gives another character. */
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("it")));
+	edit->setFocus();
+	edit->clear();
+	tap("Shift"); tap("Shift");
+	tap("\u00c8");
+	tap("Shift");
+	QCOMPARE(edit->text(), QString(QChar(0x00c8)));
+}
+
+void softkeys_test::a_terminals_quotes_are_typed_at_once() {
+	layout_restored layout;
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("es")));
+	recording_target target;
+	sk_keyboard keyboard(&target);
+	QAbstractButton *quote = button_labelled(keyboard, QStringLiteral("'"));
+	QVERIFY(quote);
+	quote->click();
+	QCOMPARE(target.texts.size(), 1);
+	QCOMPARE(target.texts.first().first, QStringLiteral("'"));
+}
+
+void softkeys_test::ctrl_is_about_the_key_in_any_script() {
+	layout_restored layout;
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("ru")));
+	sk_set_latin_mode(false);
+	recording_target target;
+	sk_keyboard keyboard(&target);
+	target.modifiers().cycle(SK_MOD_CTRL);
+	button_labelled(keyboard, QString(QChar(0x044f)))->click();
+	QCOMPARE(target.texts.size(), 1);
+	QCOMPARE(target.texts.first().first, QStringLiteral("z"));
+	button_labelled(keyboard, QString(QChar(0x044f)))->click();
+	QCOMPARE(target.texts.last().first, QString(QChar(0x044f)));
 }
 
 void softkeys_test::a_list_of_completions_takes_no_key_from_the_keyboard() {

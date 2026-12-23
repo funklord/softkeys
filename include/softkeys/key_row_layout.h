@@ -103,6 +103,20 @@ struct sk_key_t {
 	int shifted_value;
 
 	/*
+	 * Which of the four levels are a dead key on the layout's own board,
+	 * bit n for level n: what this key sends there is an accent, which a
+	 * keyboard with dead keys (sk_keyboard::set_dead_keys) puts on the
+	 * next letter and any other types as it is.
+	 */
+	quint8 dead = 0;
+
+	/*
+	 * The Latin letter a US board has in this place, or 0: what Ctrl means
+	 * on a key whose own letter is Greek or Cyrillic.
+	 */
+	int latin_value = 0;
+
+	/*
 	 * Levels 3 and 4: what this key sends with AltGr, and with
 	 * Shift+AltGr. Zero for neither.
 	 *

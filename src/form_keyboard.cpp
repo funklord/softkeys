@@ -65,6 +65,7 @@ sk_form_keyboard::sk_form_keyboard(QWidget *window)
 	/* Editing before numbers: every page has the digits along its top. */
 	m_keyboard->set_pages({ QStringLiteral("letters"), QStringLiteral("editing"),
 	                        QStringLiteral("numbers") });
+	m_keyboard->set_dead_keys(true);
 	m_keyboard->set_system_key_shown(true);
 	m_keyboard->rebuild_keys();   /* made before the layout was known */
 	hide();
@@ -77,6 +78,7 @@ sk_form_keyboard::sk_form_keyboard(QWidget *window)
 		emit height_chosen(height_dp);
 	});
 	connect(qApp, &QApplication::focusChanged, this, [this] {
+		m_keyboard->drop_accent();
 		refresh();
 		refresh_system_keyboard();
 	});

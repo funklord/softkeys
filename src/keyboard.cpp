@@ -80,6 +80,28 @@ QString spoken_name(const sk_key_t &key) {
 	return QString();
 }
 
+/*
+ * How an accent key is labelled. Typed alone it is the straight quote, and
+ * printed on the key it is the accent, which nobody looks for as a quote.
+ */
+QChar accent_legend(QChar accent) {
+	if (accent == QLatin1Char('\'')) return QChar(0x00b4);
+	if (accent == QLatin1Char('"')) return QChar(0x00a8);
+	return accent;
+}
+
+QString accent_name(QChar accent) {
+	switch (accent.unicode()) {
+	case '\'': return sk_keyboard::tr("Acute accent");
+	case '`':  return sk_keyboard::tr("Grave accent");
+	case '^':  return sk_keyboard::tr("Circumflex");
+	case '~':  return sk_keyboard::tr("Tilde");
+	case '"':  return sk_keyboard::tr("Diaeresis");
+	case 0x02c7: return sk_keyboard::tr("Caron");
+	default:   return QString();
+	}
+}
+
 } /* namespace */
 
 sk_keyboard::sk_keyboard(sk_target *target, QWidget *parent)
@@ -386,8 +408,10 @@ void sk_keyboard::set_system_key_shown(bool shown) {
 
 QList<sk_group_t> sk_keyboard::walked_groups() const {
 	const sk_catalog &catalog = sk_catalog::instance();
-	if (m_style == sk_catalog::STYLE_FULL || m_pages.isEmpty()) return catalog.all(m_style);
-	return catalog.compact_groups(m_pages);
+	if (m_style == sk_catalog::STYLE_FULL || (m_pages.isEmpty() && !m_dead_keys)) {
+		return catalog.all(m_style);
+	}
+	return catalog.compact_groups(m_pages.isEmpty() ? sk_compact_pages() : m_pages, m_dead_keys);
 }
 
 bool sk_keyboard::set_pages(const QStringList &ids, QString *why) {
@@ -469,7 +493,7 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 		const int code = key.value;
 		sk_repeat_while_held(button, [this] { return m_target; }, code);
 		connect(button, &QAbstractButton::clicked, this, [this, code] {
-			if (m_target) m_target->key(code, SK_MOD_NONE);
+			if (m_target && !key_took_accent(code)) m_target->key(code, SK_MOD_NONE);
 		});
 		break;
 	}
@@ -506,43 +530,15 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 		 * row it left 21 characters unreachable.
 		 */
 		if (QChar::isLetter(uint(ch)) || key.shifted_value != 0
-		     || key.altgr_value != 0) {
+		     || key.altgr_value != 0 || key.dead != 0) {
 			m_letter_buttons.append(button);
 			m_letter_keys.append(key);
 		}
 
-		sk_repeat_while_held(button, [this] { return m_target; }, Qt::Key_unknown);
-		connect(button, &QAbstractButton::clicked, this, [this, key] {
-			if (!m_target) return;
-
-			/*
-			 * Shift is applied HERE, to the character, and not sent as a
-			 * modifier. That is what a shift key on a soft keyboard is:
-			 * the button sends a different character. The router masks
-			 * SHIFT out of send_text for the same reason, so doing it
-			 * there as well would be asking twice and getting neither.
-			 */
-			const bool shifted =
-			        m_target->modifiers().state(SK_MOD_SHIFT)
-			                != sk_modifiers::OFF;
-
-			const QChar sent = sk_keyboard_char(key, shifted, altgr_armed());
-
-			/*
-			 * Offered to the application before it is typed, exactly as a
-			 * physical keyboard's letter is: a chord the application keeps
-			 * (Ctrl+Shift+C as copy) or a remap is its business, not a
-			 * character to send. The letter as it will be typed, so a
-			 * capital reads as Shift held.
-			 */
-			if (m_target->claim_letter(char32_t(sent.unicode()))) {
-				refresh_letter_labels();
-				return;
-			}
-
-			m_target->text(QString(sent));
-			refresh_letter_labels();
-		});
+		/* An accent twice is the accent alone, which nobody holds it for. */
+		const bool accent = m_dead_keys && (key.dead & 0x3);
+		if (!accent) sk_repeat_while_held(button, [this] { return m_target; }, Qt::Key_unknown);
+		connect(button, &QAbstractButton::clicked, this, [this, key] { type(key); });
 		break;
 	}
 	case sk_key_t::CHORD: {
@@ -550,7 +546,7 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 		const quint8 modifier = key.modifier;
 		sk_repeat_while_held(button, [this] { return m_target; }, code);
 		connect(button, &QAbstractButton::clicked, this, [this, code, modifier] {
-			if (m_target) m_target->key(code, modifier);
+			if (m_target && !key_took_accent(code)) m_target->key(code, modifier);
 		});
 		break;
 	}
@@ -565,6 +561,102 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 		 */
 		break;
 	}
+}
+
+void sk_keyboard::set_dead_keys(bool on) {
+	if (on == m_dead_keys) return;
+	m_dead_keys = on;
+	m_accents.clear();
+	rebuild();
+}
+
+void sk_keyboard::drop_accent() {
+	if (m_accents.isEmpty()) return;
+	m_accents.clear();
+	refresh_letter_labels();
+}
+
+/* What the key sends now, an accent waiting for a letter left aside. */
+QChar sk_keyboard::char_of(const sk_key_t &key) const {
+	const bool altgr = altgr_armed();
+	if (m_dead_keys && !altgr && m_target
+	            && m_target->modifiers().state(SK_MOD_SHIFT) == sk_modifiers::LOCKED) {
+		const QChar plain = QChar(uint(key.value));
+		if (plain.toUpper() != plain) return plain.toUpper();
+	}
+	return sk_keyboard_char(key, shift_on(), altgr);
+}
+
+void sk_keyboard::type(const sk_key_t &key) {
+	if (!m_target) return;
+	sk_modifiers &modifiers = m_target->modifiers();
+	const bool ctrl = modifiers.state(SK_MOD_CTRL) != sk_modifiers::OFF;
+	const bool chord = ctrl || modifiers.state(SK_MOD_ALT) != sk_modifiers::OFF;
+
+	/*
+	 * Shift is applied HERE, to the character, and not sent as a
+	 * modifier. That is what a shift key on a soft keyboard is:
+	 * the button sends a different character. The router masks
+	 * SHIFT out of send_text for the same reason, so doing it
+	 * there as well would be asking twice and getting neither.
+	 */
+	QChar sent = char_of(key);
+
+	if (chord) {
+		m_accents.clear();
+	} else if (m_dead_keys && sk_key_is_accent(key, shift_on(), altgr_armed())) {
+		if (!m_accents.contains(sent)) {
+			m_accents.append(sent);
+			modifiers.spend();
+			refresh_letter_labels();
+			return;
+		}
+		m_accents.clear();
+	} else if (!m_accents.isEmpty()) {
+		const QString accents = m_accents;
+		m_accents.clear();
+
+		/* Where there is no such letter, both are typed, as Windows does. */
+		const QChar letter = sk_accented(accents, sent);
+		if (!letter.isNull()) sent = letter;
+		else m_target->text(accents);
+		if (letter.isNull() && sent == QLatin1Char(' ')) {
+			refresh_letter_labels();
+			return;
+		}
+	}
+
+	/*
+	 * Ctrl is about the key and not its letter: Ctrl and the key of Z is
+	 * undo on a Russian board too, and no widget binds Ctrl to a Ya.
+	 */
+	if (ctrl && sent.unicode() >= 0x0370 && key.latin_value != 0) {
+		sent = QChar(uint(key.latin_value));
+		if (shift_on()) sent = sent.toUpper();
+	}
+
+	/*
+	 * Offered to the application before it is typed, exactly as a
+	 * physical keyboard's letter is: a chord the application keeps
+	 * (Ctrl+Shift+C as copy) or a remap is its business, not a
+	 * character to send. The letter as it will be typed, so a
+	 * capital reads as Shift held.
+	 */
+	if (!m_target->claim_letter(char32_t(sent.unicode()))) m_target->text(QString(sent));
+	refresh_letter_labels();
+}
+
+/*
+ * An accent waiting when a key that is no letter is pressed. Backspace and
+ * Escape take it back and do nothing else; before any other it is typed.
+ */
+bool sk_keyboard::key_took_accent(int qt_key) {
+	if (m_accents.isEmpty()) return false;
+	const QString accents = m_accents;
+	drop_accent();
+	if (qt_key == Qt::Key_Backspace || qt_key == Qt::Key_Escape) return true;
+	m_target->text(accents);
+	return false;
 }
 
 void sk_keyboard::follow_catalog() {
@@ -941,7 +1033,12 @@ void sk_keyboard::hideEvent(QHideEvent *event) {
 
 	/* A key under a finger would go on repeating where nobody sees it. */
 	m_touch->cancel();
+	m_accents.clear();
 	update_halves();
+}
+
+bool sk_keyboard::shift_on() const {
+	return m_target && m_target->modifiers().state(SK_MOD_SHIFT) != sk_modifiers::OFF;
 }
 
 bool sk_keyboard::altgr_armed() const {
@@ -1024,15 +1121,16 @@ void sk_keyboard::refresh_letter_labels() {
 	 * the letters read lowercase. Returning early left a keyboard drawn
 	 * in capitals after the session that shifted it had gone.
 	 */
-	const bool shifted = m_target
-	        && m_target->modifiers().state(SK_MOD_SHIFT)
-	                != sk_modifiers::OFF;
-
+	const bool shifted = shift_on();
 	const bool altgr = altgr_armed();
 
 	for (int i = 0; i < m_letter_buttons.size(); ++i) {
 		const sk_key_t &key = m_letter_keys.at(i);
-		const QChar active = sk_keyboard_char(key, shifted, altgr);
+		QChar active = char_of(key);
+
+		/* With an accent waiting, the letter it would make. */
+		const QChar accented = m_accents.isEmpty() ? QChar() : sk_accented(m_accents, active);
+		if (!accented.isNull()) active = accented;
 
 		/*
 		 * ANNOTATED while AltGr is idle, because US International is
@@ -1049,11 +1147,15 @@ void sk_keyboard::refresh_letter_labels() {
 		 * sk_key_cap draws it; see there for why it is a paint rather
 		 * than a longer string.
 		 */
-		m_letter_buttons.at(i)->setText(QString(active));
-		m_letter_buttons.at(i)->set_hint(
-		        !altgr && key.altgr_value != 0
-		                ? QString(QChar(uint(key.altgr_value)))
-		                : QString());
+		const bool accent = m_dead_keys && accented.isNull() && sk_key_is_accent(key, shifted, altgr);
+		m_letter_buttons.at(i)->setText(QString(accent ? accent_legend(active) : active));
+		if (m_dead_keys) {
+			m_letter_buttons.at(i)->setAccessibleName(accent ? accent_name(active) : QString());
+		}
+
+		QChar hint = altgr ? QChar() : QChar(uint(key.altgr_value));
+		if (m_dead_keys && (key.dead & 0x4)) hint = accent_legend(hint);
+		m_letter_buttons.at(i)->set_hint(hint.isNull() || !m_accents.isEmpty() ? QString() : QString(hint));
 	}
 }
 
@@ -1062,6 +1164,7 @@ void sk_keyboard::set_target(sk_target *target) {
 
 	/* A finger still down belongs to the old session; let it go there. */
 	if (m_touch) m_touch->cancel();
+	m_accents.clear();
 
 	if (m_target) disconnect(&m_target->modifiers(), nullptr, this, nullptr);
 	m_target = target;

@@ -374,8 +374,12 @@ public:
 	 * same build as all(): the named pages in that order, then the
 	 * fourth page where the layout needs one. The ids are not checked
 	 * here; sk_compact_pages_valid says whether a list is one to accept.
+	 *
+	 * With `dead_keys` they are those of a keyboard that composes: an
+	 * accent key the letters page has no place for takes that of a symbol
+	 * there, and a layout with one still out of reach gets the fourth page.
 	 */
-	QList<sk_group_t> compact_groups(const QStringList &pages) const;
+	QList<sk_group_t> compact_groups(const QStringList &pages, bool dead_keys = false) const;
 
 private:
 	QList<sk_group_t> m_groups;
@@ -384,6 +388,10 @@ private:
 	/* Every compact page, chosen or not, and the fourth page unlabelled. */
 	QList<sk_group_t> m_pool;
 	sk_group_t m_outer;
+
+	/* The two of them that differ on a keyboard with dead keys. */
+	sk_group_t m_dead_key_letters;
+	sk_group_t m_dead_key_outer;
 	int m_revision = 0;
 };
 
@@ -446,6 +454,15 @@ QChar sk_shifted_char(char32_t plain, char32_t twin, bool shifted);
  * third legend.
  */
 QChar sk_keyboard_char(const sk_key_t &key, bool shifted, bool altgr);
+
+/* Whether what it sends then is an accent, a dead key on a real board. */
+bool sk_key_is_accent(const sk_key_t &key, bool shifted, bool altgr);
+
+/*
+ * The letter with these accents on it, as sk_keyboard_char gives them, or
+ * null where there is no such letter.
+ */
+QChar sk_accented(const QString &accents, QChar letter);
 
 /*
  * The tallest a window may be and still get the split keyboard on its

@@ -1,5 +1,7 @@
 #include "softkeys/keyboard_layout.h"
 
+#include <QHash>
+
 #include <QLocale>
 
 #include "softkeys/modifiers.h"
@@ -1803,8 +1805,115 @@ bool layout_has_latin(const sk_layout_t *table) {
 	return false;
 }
 
+/*
+ * Where each layout has its dead keys, as slot:levels, the levels a hex
+ * digit with bit n for level n. The tables above hold the character each
+ * stands for alone (SK_LAYOUT_SE has the reasons), and this which of them
+ * those are.
+ *
+ * Read out of xkeyboard-config through libxkbcommon, 2026-12-23, and not
+ * written by hand. Only the accents sk_accented knows. None for US
+ * International, whose accents are on AltGr instead, by the holder's choice.
+ */
+struct sk_dead_keys_t {
+	const char *id;
+	const char *slots_and_levels;
+};
+
+const sk_dead_keys_t SK_DEAD_KEYS[] = {
+	{ "se", "AE12:3 AD11:c AD12:f AB08:c AB10:8" },
+	{ "no", "AE12:6 AD11:c AD12:f BKSL:4 AC10:c AC11:c AB08:c" },
+	{ "dk", "AE12:3 AD11:c AD12:f BKSL:4 AC10:c AC11:c AB08:c AB09:8 "
+	        "AB10:8" },
+	{ "fi", "AE12:f AD11:c AD12:f BKSL:c AB09:8" },
+	{ "gb", "AE12:c AD11:c AD12:c BKSL:c AC10:c AC11:c AB10:8" },
+	{ "nl", "AE12:e AD11:3 AD12:c BKSL:c AC10:c AC11:3 AB10:8" },
+	{ "es", "AE12:c AD11:b AD12:8 BKSL:8 AC10:c AC11:b AB10:8" },
+	{ "pt", "AE12:c AD11:c AD12:f BKSL:f AC10:c AC11:c AB10:8" },
+	{ "ch", "AE11:4 AE12:f AD11:8 AD12:9 BKSL:8 AC10:c AC11:8 AB10:8" },
+	{ "pl", "AE12:c AD11:c AD12:c BKSL:c AC10:c AC11:c AB10:8" },
+	{ "ro", "AE01:4 AE02:4 AE03:4 AE04:4 AE05:4 AE06:4 AE07:4 AE08:4 "
+	        "AE09:4 AE10:4 AE11:4 AE12:4" },
+	{ "de", "TLDE:1 AE12:f AD11:c BKSL:8 AC07:8 AC10:4 AC11:c" },
+	{ "fr", "AE12:8 AD11:f AD12:8 BKSL:c AC11:c AB07:c AB10:8" },
+	{ "cz", "TLDE:2 AE01:8 AE02:8 AE03:8 AE04:8 AE05:8 AE06:8 AE07:8 "
+	        "AE08:8 AE09:8 AE10:8 AE11:8 AE12:f BKSL:1 AC10:8 AB10:8" },
+	{ "sk", "TLDE:2 AE01:8 AE02:8 AE03:8 AE04:8 AE05:8 AE06:8 AE07:8 "
+	        "AE08:8 AE09:8 AE10:8 AE11:8 AE12:f AC10:8 AB10:8" },
+	{ "hu", "AE01:8 AE02:4 AE03:8 AE04:4 AE05:4 AE06:4 AE07:8 AE08:4 "
+	        "AE09:4 AE10:4 AE11:4 AE12:4 AD11:8 AD12:8 BKSL:8 AB10:8" },
+	{ "lt", "AD11:c AD12:c BKSL:c AC10:c AC11:c AB10:8" },
+	{ "it", "AE02:8 AE03:8 AE10:8 AE12:8 BKSL:c AC10:8 AC11:8 AB08:4 "
+	        "AB09:8 AB10:4" },
+	{ "be", "AE12:c AD11:b AD12:8 BKSL:c AC10:c AC11:c AB07:4 AB10:c" },
+	{ "si", "AE01:4 AE02:4 AE03:4 AE04:4 AE05:4 AE06:4 AE07:4 AE08:4 "
+	        "AE09:4 AE10:4 AE11:4 AE12:4 AD11:8 AD12:8 BKSL:8 AC10:c "
+	        "AC11:8" },
+	{ "hr", "AE01:8 AE02:4 AE03:8 AE04:4 AE05:8 AE06:4 AE07:8 AE08:4 "
+	        "AE09:4 AE10:4 AE11:4 AE12:4 AD11:8 AD12:8 BKSL:8 AC10:c "
+	        "AC11:8 AB10:8" },
+	{ "ee", "TLDE:3 AE12:b AD11:c AD12:8 BKSL:8 AC10:c AC11:8 AB10:8" },
+	{ "is", "TLDE:3 AE12:c AD11:c AD12:8 BKSL:8 AC10:8 AC11:f AB10:8" },
+	{ "tr", "AD11:c AD12:8 BKSL:8 AC10:8 AC11:8 AB10:c" },
+	{ "mt", "AE06:c AE12:c BKSL:c AC10:c AC11:c AB10:8" },
+	{ "gr", "AD11:c AD12:8 AC10:7 AC11:4" },
+};
+
+quint8 dead_levels(const char *slot) {
+	for (const sk_dead_keys_t &layout : SK_DEAD_KEYS) {
+		if (qstrcmp(layout.id, g_layout->id) != 0) continue;
+		const QByteArray all = QByteArray(layout.slots_and_levels);
+		const qsizetype at = all.indexOf(QByteArray(slot) + ':');
+		if (at < 0) return 0;
+		return quint8(all.mid(at + qsizetype(qstrlen(slot)) + 1, 1).toInt(nullptr, 16));
+	}
+	return 0;
+}
+
+/*
+ * Slots that have changed places, each named with the other, while the
+ * letters page of a keyboard with dead keys is built. Empty otherwise.
+ */
+QHash<QByteArray, QByteArray> g_swapped_slots;
+
+/*
+ * Accents put on AltGr where the letters page would have none of them. The
+ * Nordic boards have three letters where others have accent keys, so the
+ * acute of an "ide" and the grave of an "a la carte" would be a page away.
+ * On P, beside the a-ring that has the diaeresis already, in place of a pi
+ * and a thorn; and the caron Finnish writes s and z with, on L. Compact
+ * alone: the full keyboard has the accent keys themselves.
+ */
+struct sk_added_accents_t {
+	const char *id;
+	const char *slot;
+	const char *level[2];   /* AltGr, and Shift with it */
+};
+
+const sk_added_accents_t SK_ADDED_ACCENTS[] = {
+	{ "se", "AD10", { "'", "`" } },
+	{ "no", "AD10", { "'", "`" } },
+	{ "dk", "AD10", { "'", "`" } },
+	{ "fi", "AD10", { "'", "`" } },
+	{ "fi", "AC09", { "\u02c7", "\"" } },
+};
+
+/* Whether the letters page being built is a keyboard's with dead keys. */
+bool g_adding_accents = false;
+
+void add_accents(sk_key_t &key, const char *slot) {
+	for (const sk_added_accents_t &added : SK_ADDED_ACCENTS) {
+		if (qstrcmp(added.id, g_layout->id) != 0 || qstrcmp(added.slot, slot) != 0) continue;
+		key.altgr_value = QString::fromUtf8(added.level[0]).at(0).unicode();
+		key.shift_altgr_value = QString::fromUtf8(added.level[1]).at(0).unicode();
+		key.dead |= 0xc;
+	}
+}
+
 /* The slot with this id in the current layout, or nullptr. */
-const sk_layout_slot_t *layout_slot(const char *id) {
+const sk_layout_slot_t *layout_slot(const char *named) {
+	const QByteArray swapped = g_swapped_slots.value(named, named);
+	const char *id = swapped.constData();
 	for (int i = 0; i < g_layout->count; ++i) {
 		if (qstrcmp(g_layout->entries[i].slot, id) == 0) return &g_layout->entries[i];
 	}
@@ -1881,7 +1990,43 @@ sk_key_t slot_key(const char *id, int span) {
 	const QString plain = QString::fromUtf8(entry->level[0]);
 	sk_key_t key = text_key(plain, char32_t(plain.at(0).unicode()), span);
 	apply_levels(key, entry);
+	key.dead = dead_levels(entry->slot);
+	if (g_adding_accents) add_accents(key, entry->slot);
+
+	for (const sk_layout_slot_t &us : SK_LAYOUT_US_INTL) {
+		if (qstrcmp(us.slot, entry->slot) != 0) continue;
+		const QChar latin = QLatin1Char(us.level[0][0]);
+		if (latin.isLetter()) key.latin_value = latin.unicode();
+	}
 	return key;
+}
+
+/*
+ * The letters page ends each row in two or three of a layout's keys beside
+ * the letters, and where such a key is a symbol while an accent key is off
+ * the page, the two change places: a Portuguese keyboard has all its accents
+ * on the next two keys along, and would need another page for each a-tilde.
+ */
+QHash<QByteArray, QByteArray> accents_to_the_letters_page() {
+	QHash<QByteArray, QByteArray> swapped;
+	QList<const char *> outside;
+	for (const char *slot : { "AD12", "AE12", "BKSL" }) {
+		if (dead_levels(slot) & 1) outside.append(slot);
+	}
+	for (const char *slot : { "AD11", "AC11" }) {
+		const sk_layout_slot_t *entry = layout_slot(slot);
+		if (outside.isEmpty()) break;
+		if (!entry || (dead_levels(slot) & 1)) continue;
+
+		/* A letter has a capital, which the ordinal a and o do not. */
+		const QChar plain = QString::fromUtf8(entry->level[0]).at(0);
+		if (plain.toUpper() != plain) continue;
+
+		const char *accent = outside.takeFirst();
+		swapped.insert(slot, accent);
+		swapped.insert(accent, slot);
+	}
+	return swapped;
 }
 
 /*
@@ -2400,6 +2545,13 @@ sk_group_t numbers_group() {
 	 * layout table already gives each of them { } + and | on Shift.
 	 */
 	row.append(literal_row(".\\~[]=*"));
+
+	/*
+	 * The backtick on the tilde's Shift, the other way about from the key
+	 * a US board has them on. It was on the terminal page alone, which a
+	 * form does not show, and no Latin layout but a few has it elsewhere.
+	 */
+	row[3].shifted_value = '`';
 	row.append(named_key(QStringLiteral("Bksp"), Qt::Key_Backspace, 4));
 	group.rows.append(row);
 
@@ -2733,6 +2885,22 @@ QString letters_this_page_adds(const QList<sk_group_t> &already,
 	return added;
 }
 
+/* The accents these pages can put on a letter. */
+QString accents_of(const QList<sk_group_t> &groups, quint8 levels) {
+	QString accents;
+	for (const sk_group_t &group : groups) {
+		for (const QList<sk_key_t> &row : group.rows) {
+			for (const sk_key_t &key : row) {
+				for (int level = 0; level < 4; ++level) {
+					if (!(key.dead & levels & (1 << level))) continue;
+					accents.append(sk_keyboard_char(key, level & 1, level & 2));
+				}
+			}
+		}
+	}
+	return accents;
+}
+
 } /* namespace */
 
 sk_catalog::sk_catalog() {
@@ -2783,6 +2951,12 @@ void sk_catalog::rebuild() {
 	 * German shows eszett, French shows two of its four.
 	 */
 	m_outer = outer_slots_group();
+	g_swapped_slots = accents_to_the_letters_page();
+	g_adding_accents = true;
+	m_dead_key_letters = letters_group();
+	g_adding_accents = false;
+	m_dead_key_outer = outer_slots_group();
+	g_swapped_slots.clear();
 	m_groups = compact_groups(g_compact_pages);
 
 	m_full.append(full_main_group());
@@ -3244,11 +3418,13 @@ sk_catalog &sk_catalog::instance() {
 	return catalog;
 }
 
-QList<sk_group_t> sk_catalog::compact_groups(const QStringList &pages) const {
+QList<sk_group_t> sk_catalog::compact_groups(const QStringList &pages, bool dead_keys) const {
 	QList<sk_group_t> groups;
 	for (const QString &id : pages) {
 		for (const sk_group_t &group : m_pool) {
-			if (group.id == id) groups.append(group);
+			if (group.id != id) continue;
+			const bool letters = id == m_dead_key_letters.id;
+			groups.append(dead_keys && letters ? m_dead_key_letters : group);
 		}
 	}
 
@@ -3257,8 +3433,22 @@ QList<sk_group_t> sk_catalog::compact_groups(const QStringList &pages) const {
 	 * they leave unreachable, so its label names letters this keyboard
 	 * cannot otherwise type.
 	 */
-	sk_group_t outer = m_outer;
-	const QString adds = letters_this_page_adds(groups, outer);
+	sk_group_t outer = dead_keys ? m_dead_key_outer : m_outer;
+	QString adds = letters_this_page_adds(groups, outer);
+
+	/*
+	 * Or an accent of its own key there, and nowhere on these: Finnish has
+	 * its acute so. The five that a European language writes with; not a
+	 * page for a ring nobody there puts on anything.
+	 */
+	if (dead_keys && adds.isEmpty()) {
+		const QString reached = accents_of(groups, 0xf);
+		for (const QChar accent : accents_of({ outer }, 0x1)) {
+			if (QStringLiteral("'`^~\"").contains(accent) && !reached.contains(accent)) {
+				adds.append(accent);
+			}
+		}
+	}
 	if (!adds.isEmpty()) {
 		outer.button_label = adds.left(2);
 		groups.append(outer);
@@ -3311,4 +3501,38 @@ QChar sk_keyboard_char(const sk_key_t &key, bool shifted, bool altgr) {
 		 * keyboard's behaviour too. Fall through to Shift. */
 	}
 	return sk_shifted_char(plain, char32_t(key.shifted_value), shifted);
+}
+
+bool sk_key_is_accent(const sk_key_t &key, bool shifted, bool altgr) {
+	/* The level sk_keyboard_char reads, falling back as it does. */
+	int level = 0;
+	if (altgr && shifted && key.shift_altgr_value != 0) level = 3;
+	else if (altgr && key.altgr_value != 0) level = 2;
+	else if (shifted && key.shifted_value != 0) level = 1;
+	return key.dead & (1 << level);
+}
+
+QChar sk_accented(const QString &accents, QChar letter) {
+	static const QHash<QChar, QChar> marks = {
+		{ u'\'', QChar(0x0301) }, { u'`', QChar(0x0300) }, { u'^', QChar(0x0302) },
+		{ u'~', QChar(0x0303) }, { u'"', QChar(0x0308) },
+		{ QChar(0x02c7), QChar(0x030c) }, { QChar(0x02d8), QChar(0x0306) },
+		{ QChar(0x00b0), QChar(0x030a) }, { QChar(0x00b8), QChar(0x0327) },
+		{ QChar(0x02db), QChar(0x0328) }, { QChar(0x02d9), QChar(0x0307) },
+		{ QChar(0x02dd), QChar(0x030b) }, { QChar(0x00af), QChar(0x0304) },
+	};
+	QString forwards(letter), backwards(letter);
+	for (const QChar accent : accents) {
+		const QChar mark = marks.value(accent);
+		if (mark.isNull()) return QChar();
+		forwards.append(mark);
+		backwards.insert(1, mark);
+	}
+
+	/* Greek has a letter with two, and either may be pressed first. */
+	for (const QString &spelled : { forwards, backwards }) {
+		const QString one = spelled.normalized(QString::NormalizationForm_C);
+		if (one.size() == 1 && one.at(0) != letter) return one.at(0);
+	}
+	return QChar();
 }

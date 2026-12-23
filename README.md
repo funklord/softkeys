@@ -48,7 +48,9 @@ otherwise has:
   Each can be resized by dragging its edge, and keeps its size.
 - **About thirty language layouts**, Latin, Greek and Cyrillic among them,
   taken from the X keyboard tables, with AltGr for a layout's third and
-  fourth characters rather than long presses.
+  fourth characters rather than long presses. In a form the accent keys
+  work as on the layout's own board, and the keys show the letters they
+  would give; in a terminal a quote is typed at once.
 
 It came out of BeerSSH, an SSH client, where it was written for a
 terminal on a phone. It is a library an application embeds, not an
