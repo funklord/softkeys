@@ -7,6 +7,8 @@
 #include <QTouchEvent>
 #include <QWidget>
 
+#include "softkeys/key_cap.h"
+
 namespace {
 
 /*
@@ -109,6 +111,11 @@ bool sk_touch_chords::eventFilter(QObject *watched, QEvent *event) {
 		case QEvent::MouseMove:
 		case QEvent::MouseButtonRelease:
 			return past_completions(static_cast<QMouseEvent *>(event));
+		case QEvent::TouchBegin:
+		case QEvent::TouchUpdate:
+		case QEvent::TouchEnd:
+		case QEvent::TouchCancel:
+			return touch_past_popup(static_cast<QTouchEvent *>(event));
 		default:
 			return false;
 		}
@@ -125,13 +132,37 @@ bool sk_touch_chords::eventFilter(QObject *watched, QEvent *event) {
 	case QEvent::TouchUpdate:
 	case QEvent::TouchEnd:
 	case QEvent::TouchCancel:
-		return touch(static_cast<QTouchEvent *>(event));
+		return touch(static_cast<QTouchEvent *>(event), false);
 	default:
 		return false;
 	}
 }
 
-bool sk_touch_chords::touch(QTouchEvent *event) {
+/*
+ * With a popup open Qt gives touches to no widget at all, only mouse events
+ * made from the first finger. So a finger already on a key is followed here,
+ * or its key would stay down for ever, and one landing on a key while the
+ * popup is a list of completions is taken here, as past_completions takes
+ * the mouse. Followed here to its end, since Qt knows of no widget for it.
+ */
+bool sk_touch_chords::touch_past_popup(QTouchEvent *event) {
+	const QWidget *popup = QApplication::activePopupWidget();
+	const bool listed = m_every_key && sk_is_completion_list(popup);
+
+	bool ours = false;
+	for (const QEventPoint &point : event->points()) {
+		const auto found = m_fingers.constFind(point.id());
+		if (found != m_fingers.cend()) {
+			ours = ours || popup || found->at_window;
+		} else if (listed && point.state() == QEventPoint::State::Pressed) {
+			ours = ours || (!popup->geometry().contains(point.globalPosition().toPoint())
+			                && is_key(button_at(point.globalPosition())));
+		}
+	}
+	return ours && touch(event, true);
+}
+
+bool sk_touch_chords::touch(QTouchEvent *event, bool at_window) {
 	if (event->type() == QEvent::TouchCancel) {
 		cancel();
 		event->accept();
@@ -139,18 +170,17 @@ bool sk_touch_chords::touch(QTouchEvent *event) {
 	}
 
 	/*
-	 * Ours only once a chord is under way (see the header). Ignoring the
-	 * rest is what hands them back to Qt, which then makes the mouse
-	 * events a single tap and the key row's scroller have always had.
+	 * Ours only from a finger that is (see the header). Ignoring the rest
+	 * is what hands them back to Qt, which then makes the mouse events the
+	 * resize bar and the key row's scroller have always had.
 	 */
-	bool chord = !m_fingers.isEmpty();
+	bool ours = !m_fingers.isEmpty();
 	for (const QEventPoint &point : event->points()) {
-		if (point.state() == QEventPoint::State::Pressed
-		     && modifier_of(button_at(point.globalPosition())) != 0) {
-			chord = true;
-		}
+		if (point.state() != QEventPoint::State::Pressed) continue;
+		const QAbstractButton *button = button_at(point.globalPosition());
+		if (modifier_of(button) != 0 || (m_every_key && is_key(button))) ours = true;
 	}
-	if (!chord) {
+	if (!ours) {
 		event->ignore();
 		return false;
 	}
@@ -159,23 +189,14 @@ bool sk_touch_chords::touch(QTouchEvent *event) {
 		const QPointF global = point.globalPosition();
 
 		switch (point.state()) {
-		case QEventPoint::State::Pressed: {
-			QAbstractButton *button = button_at(global);
-			const finger_t finger = { button, modifier_of(button) };
-			m_fingers.insert(point.id(), finger);
-			if (!button) break;
-
-			if (finger.modifier != 0) {
-				button->setDown(true);
-				emit modifier_held(finger.modifier);
-			} else {
-				send_mouse(button, QEvent::MouseButtonPress, global);
-			}
+		case QEventPoint::State::Pressed:
+			press(point.id(), global, at_window);
 			break;
-		}
 		case QEventPoint::State::Updated: {
 			auto found = m_fingers.find(point.id());
-			if (found != m_fingers.end() && found->button && found->modifier == 0) {
+			if (found == m_fingers.end()) break;
+			found->at = global;
+			if (found->button && found->modifier == 0) {
 				send_mouse(found->button, QEvent::MouseMove, global);
 			}
 			break;
@@ -185,6 +206,11 @@ bool sk_touch_chords::touch(QTouchEvent *event) {
 			if (found == m_fingers.end()) break;
 			finger_t finger = *found;
 			m_fingers.erase(found);
+			if (finger.late) {
+				finger.button = button_at(global);
+				if (!is_key(finger.button)) break;
+				send_mouse(finger.button, QEvent::MouseButtonPress, global);
+			}
 			release(finger, global, false);
 			break;
 		}
@@ -197,20 +223,69 @@ bool sk_touch_chords::touch(QTouchEvent *event) {
 	return true;
 }
 
+void sk_touch_chords::press(int id, const QPointF &global, bool at_window) {
+	const int cancels = m_cancels;
+	const bool replaced = m_every_key && let_go_of_keys();
+
+	/* What that key did ran an event loop, and this finger ended in it. */
+	if (cancels != m_cancels) return;
+
+	/* What is on top is what was pressed, and a popup hangs over the keys. */
+	const QWidget *popup = QApplication::activePopupWidget();
+	const bool covered = popup && popup->geometry().contains(global.toPoint());
+	QAbstractButton *button = covered ? nullptr : button_at(global);
+	const finger_t finger = { button, modifier_of(button), global, replaced && !covered && !button,
+	                          at_window };
+	m_fingers.insert(id, finger);
+	if (!button) return;
+
+	if (finger.modifier != 0) {
+		button->setDown(true);
+		emit modifier_held(finger.modifier);
+	} else {
+		send_mouse(button, QEvent::MouseButtonPress, global);
+	}
+}
+
+/*
+ * The keys down until now are sent, the next having been pressed. True when
+ * one of them replaced the keys, as the page button does: the new ones have
+ * no places yet.
+ */
+bool sk_touch_chords::let_go_of_keys() {
+	bool replaced = false;
+	for (const int id : m_fingers.keys()) {
+		const auto found = m_fingers.find(id);
+		if (found == m_fingers.end() || !found->button || found->modifier != 0) continue;
+		finger_t finger = *found;
+		found->button = nullptr;
+		replaced = replaced || !qobject_cast<sk_key_cap *>(finger.button);
+		release(finger, finger.at, false);
+	}
+	return replaced;
+}
+
+bool sk_touch_chords::pressing() const {
+	for (const finger_t &finger : m_fingers) {
+		if (finger.button && finger.modifier == 0) return true;
+	}
+	return false;
+}
+
+/* A key or the page and script buttons, and not an application's own. */
+bool sk_touch_chords::is_key(const QAbstractButton *button) const {
+	return qobject_cast<const sk_key_cap *>(button) || qobject_cast<const sk_side_button *>(button);
+}
+
 void sk_touch_chords::cancel() {
+	++m_cancels;
+
 	/* Taken first: a release can rebuild the board and call back in. */
 	const QHash<int, finger_t> fingers = m_fingers;
 	m_fingers.clear();
 
 	for (finger_t finger : fingers) {
-		/*
-		 * Released OUTSIDE its button, which is how a button is let go
-		 * without being clicked: it draws up again and sends nothing.
-		 */
-		const QPointF away = finger.button
-		        ? finger.button->mapToGlobal(QPointF(-1, -1))
-		        : QPointF();
-		release(finger, away, true);
+		release(finger, finger.at, true);
 	}
 }
 
@@ -222,7 +297,12 @@ void sk_touch_chords::release(finger_t &finger, const QPointF &global, bool canc
 	}
 	if (!finger.button) return;
 
-	const QPointF at = cancelled ? finger.button->mapToGlobal(QPointF(-1, -1)) : global;
+	/*
+	 * Cancelled, it is released well OUTSIDE its button, past the slop a
+	 * key allows (sk_key_cap::hitButton): so a button is let go of without
+	 * being clicked.
+	 */
+	const QPointF at = cancelled ? finger.button->mapToGlobal(QPointF(-1000, -1000)) : global;
 	send_mouse(finger.button, QEvent::MouseButtonRelease, at);
 }
 

@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QList>
 #include <QObject>
+#include <QPointF>
 #include <QPointer>
 
 class QAbstractButton;
@@ -13,19 +14,25 @@ class QWidget;
 
 /*
  * Two thumbs on an on-screen keyboard (project.md sec 6.2): a finger held
- * on Ctrl while another presses C sends Ctrl-C, as on a physical keyboard.
+ * on Ctrl while another presses C sends Ctrl-C, as on a physical keyboard,
+ * and a letter pressed before the last one is let go of is typed.
  *
  * Qt cannot do this with plain buttons. It turns only ONE touch into
  * mouse events, so a second finger landing on another key while the
- * first is down presses nothing at all -- which is why the boards were
- * sticky-only. This takes a board's touches and gives every finger its
- * own button.
+ * first is down presses nothing at all. This takes a board's touches and
+ * gives every finger its own button.
  *
- * It takes them ONLY once a chord is under way: a touch beginning on a
- * modifier, or any touch while a modifier is held. Every other touch is
- * left alone, so a single tap reaches its button the way it always has,
- * and the key row's drag-to-scroll -- a QScroller fed by those same
- * synthesized mouse events -- keeps working.
+ * A strip that scrolls has them taken ONLY once a chord is under way: a
+ * touch beginning on a modifier, or any touch while a modifier is held.
+ * Every other touch is left alone there, so the key row's drag-to-scroll
+ * -- a QScroller fed by synthesized mouse events -- keeps working. A
+ * keyboard, which does not scroll, asks for every finger on a key
+ * (take_every_key).
+ *
+ * A key is sent when its finger lifts, or when the next one goes down,
+ * whichever is first: so letters come in the order they were pressed even
+ * where the thumbs lift in the other, and Shift is not on the letter
+ * before it.
  *
  * A finger on a key is handed to its button as mouse events, so the
  * button does what it already does: draws pressed, repeats when held,
@@ -45,6 +52,15 @@ public:
 	 * (sec 6.2), so Ctrl held on one half carries a key on the other.
 	 */
 	void watch(QWidget *board);
+
+	/*
+	 * Every finger that lands on a key, and not only a chord's: softkeys'
+	 * project.md sec 6, "Two thumbs". For a board that does not scroll.
+	 */
+	void take_every_key() { m_every_key = true; }
+
+	/* Whether a finger is on a key, a modifier not counting. */
+	bool pressing() const;
 
 	/*
 	 * Lets go of every finger without sending anything: keys are released
@@ -78,9 +94,20 @@ private:
 	struct finger_t {
 		QPointer<QAbstractButton> button;
 		quint8 modifier;
+		QPointF at;
+
+		/* Down on keys that were just replaced: its key is found at the lift. */
+		bool late = false;
+
+		/* Taken at the window, past a popup, so Qt never gave it a widget. */
+		bool at_window = false;
 	};
 
-	bool touch(QTouchEvent *event);
+	bool touch(QTouchEvent *event, bool at_window);
+	bool touch_past_popup(QTouchEvent *event);
+	void press(int id, const QPointF &global, bool at_window);
+	bool let_go_of_keys();
+	bool is_key(const QAbstractButton *button) const;
 	bool past_completions(QMouseEvent *event);
 	QAbstractButton *button_down() const;
 	QAbstractButton *button_at(const QPointF &global) const;
@@ -89,6 +116,10 @@ private:
 
 	QList<QPointer<QWidget>> m_boards;
 	QHash<int, finger_t> m_fingers;
+	bool m_every_key = false;
+
+	/* Counts cancel(), so a press can tell that its finger is gone. */
+	int m_cancels = 0;
 	QPointer<QAbstractButton> m_past_completions;
 };
 

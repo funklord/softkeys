@@ -89,6 +89,9 @@ class sk_key_cap : public QToolButton {
 	Q_OBJECT
 
 public:
+	/* How far past its edge a key still counts as pressed, in dp. */
+	static constexpr int SK_TOUCH_SLOP_DP = 8;
+
 	explicit sk_key_cap(QWidget *parent = nullptr);
 
 	/*
@@ -164,6 +167,13 @@ protected:
 	void paintEvent(QPaintEvent *event) override;
 
 	/*
+	 * Still pressed a little way off the key. A thumb rolls as it lifts,
+	 * keys are 33dp wide on a phone, and a letter that ended a pixel past
+	 * the edge was not typed. Android's own buttons allow the same 8dp.
+	 */
+	bool hitButton(const QPoint &at) const override;
+
+	/*
 	 * Lets go of itself when the release can no longer reach it. A held
 	 * Enter that opens a dialog, or a key that opens a menu, is under a
 	 * window that takes the mouse from then on, and it went on repeating
@@ -186,6 +196,8 @@ private:
  * nothing else, here and in the applications' tests.
  */
 class sk_side_button : public QToolButton {
+	Q_OBJECT
+
 public:
 	explicit sk_side_button(QWidget *parent = nullptr);
 

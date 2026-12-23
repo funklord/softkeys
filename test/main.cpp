@@ -106,6 +106,28 @@ struct form_window {
 	}
 };
 
+/* Fingers on a window, by number, each on the middle of a key. */
+struct thumbs {
+	QWidget &window;
+	QMap<int, QPoint> down;
+
+	static QPointingDevice *screen() {
+		static QPointingDevice *device = QTest::createTouchDevice();
+		return device;
+	}
+	void press(int id, const QWidget *key) {
+		QTest::QTouchEventWidgetSequence event = QTest::touchEvent(&window, screen());
+		for (auto it = down.cbegin(); it != down.cend(); ++it) event.stationary(it.key());
+		down.insert(id, key->mapTo(&window, key->rect().center()));
+		event.press(id, down.value(id), &window);
+	}
+	void lift(int id) {
+		QTest::QTouchEventWidgetSequence event = QTest::touchEvent(&window, screen());
+		event.release(id, down.take(id), &window);
+		for (auto it = down.cbegin(); it != down.cend(); ++it) event.stationary(it.key());
+	}
+};
+
 /* A line edit in a window that is active, so it holds the focus. */
 bool focus_on(QLineEdit &edit) {
 	edit.show();
@@ -141,6 +163,10 @@ private slots:
 	void a_held_key_repeats_only_where_that_types();
 	void a_held_key_stops_at_the_dialog_it_opened();
 	void a_list_of_completions_takes_no_key_from_the_keyboard();
+	void two_thumbs_typing_fast_lose_no_letter();
+	void two_thumbs_type_past_a_list_of_completions();
+	void a_key_let_go_of_under_one_finger_stays_let_go();
+	void a_finger_that_drifts_off_a_keys_edge_still_types();
 	void the_editing_page_cuts_pastes_undoes_and_selects();
 	void pages_are_the_applications_choice();
 	void a_half_header_sits_above_the_keys_and_survives_a_rebuild();
@@ -885,6 +911,159 @@ void softkeys_test::a_held_key_stops_at_the_dialog_it_opened() {
 }
 
 /* A completer's list is a popup, and a popup takes the next press. */
+/*
+ * The next letter goes down before the last thumb is up, which is how
+ * anybody types at speed, and the first thumb is not always the first up.
+ */
+void softkeys_test::two_thumbs_typing_fast_lose_no_letter() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	phone.column->addWidget(edit);
+	phone.column->addStretch(1);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QCoreApplication::processEvents();
+	const auto key = [&](const char *label) {
+		return button_labelled(*phone.form, QString::fromUtf8(label));
+	};
+
+	thumbs on{ phone.window, {} };
+	on.press(0, key("q"));
+	QCOMPARE(edit->text(), QString());
+	on.press(1, key("w"));
+	QCOMPARE(edit->text(), QStringLiteral("q"));
+	on.lift(0);
+	on.press(0, key("e"));
+	QCOMPARE(edit->text(), QStringLiteral("qw"));
+
+	/* The later finger up first: still in the order they went down. */
+	on.lift(0);
+	on.lift(1);
+	QCOMPARE(edit->text(), QStringLiteral("qwe"));
+
+	/* A letter still down as Shift goes down is not a capital. */
+	on.press(0, key("r"));
+	on.press(1, key("Shift"));
+	on.lift(0);
+	on.press(0, key("T"));
+	on.lift(0);
+	on.lift(1);
+	QCOMPARE(edit->text(), QStringLiteral("qwerT"));
+	QCOMPARE(phone.form->keyboard()->findChildren<sk_key_cap *>().isEmpty(), false);
+	for (QAbstractButton *button : phone.form->findChildren<QAbstractButton *>()) {
+		QVERIFY2(!button->isDown(), qPrintable(button->text()));
+	}
+
+	/* The page button, and a key of the page it turns to, as fast. */
+	QAbstractButton *page = nullptr;
+	for (sk_side_button *button : phone.form->findChildren<sk_side_button *>()) {
+		if (button->objectName().isEmpty()) page = button;
+	}
+	QVERIFY(page);
+	const QString before = phone.form->keyboard()->group_id();
+	on.press(0, page);
+	on.press(1, key("5"));
+	on.lift(0);
+	QVERIFY(phone.form->keyboard()->group_id() != before);
+	on.lift(1);
+	QCOMPARE(edit->text(), QStringLiteral("qwerT5"));
+}
+
+void softkeys_test::two_thumbs_type_past_a_list_of_completions() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	edit->setCompleter(new QCompleter({ QStringLiteral("qwerty"), QStringLiteral("qwertz") }, edit));
+	phone.column->addWidget(edit);
+	phone.column->addStretch(1);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QCoreApplication::processEvents();
+	const auto key = [&](const char *label) {
+		return button_labelled(*phone.form, QString::fromLatin1(label));
+	};
+
+	/* The list opens under the second finger, and stays while they go on. */
+	thumbs on{ phone.window, {} };
+	on.press(0, key("q"));
+	on.press(1, key("w"));
+	QTRY_VERIFY(QApplication::activePopupWidget());
+	on.lift(0);
+	on.press(0, key("e"));
+	QTest::qWait(20);
+	on.lift(1);
+	on.press(1, key("r"));
+	on.lift(0);
+	on.lift(1);
+	QTest::qWait(700);   /* past the repeat delay: nothing is left held */
+	QCOMPARE(edit->text(), QStringLiteral("qwer"));
+	QVERIFY(QApplication::activePopupWidget());
+}
+
+/* Hidden, or given to another target, under a finger: it types nothing. */
+void softkeys_test::a_key_let_go_of_under_one_finger_stays_let_go() {
+	recording_target first;
+	recording_target second;
+	QWidget window;
+	QVBoxLayout *column = new QVBoxLayout(&window);
+	sk_keyboard *keyboard = new sk_keyboard(&first, &window);
+	column->addWidget(keyboard);
+	window.resize(400, 400);
+	window.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+	thumbs on{ window, {} };
+	on.press(0, button_labelled(*keyboard, QStringLiteral("q")));
+	keyboard->set_target(&second);
+	on.lift(0);
+	QVERIFY(first.texts.isEmpty());
+	QVERIFY(second.texts.isEmpty());
+
+	QAbstractButton *held = button_labelled(*keyboard, QStringLiteral("w"));
+	on.press(0, held);
+	QVERIFY(held->isDown());
+	keyboard->hide();
+	QVERIFY(!held->isDown());
+	on.lift(0);
+	QTest::qWait(700);
+	QVERIFY(second.texts.isEmpty());
+}
+
+void softkeys_test::a_finger_that_drifts_off_a_keys_edge_still_types() {
+	recording_target target;
+	sk_keyboard keyboard(&target);
+	keyboard.resize(400, 300);
+	keyboard.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&keyboard));
+	QAbstractButton *key = button_labelled(keyboard, QStringLiteral("g"));
+	const auto drag = [&](const QPoint &to) {
+		QTest::mousePress(key, Qt::LeftButton, Qt::NoModifier, key->rect().center());
+		QTest::mouseMove(key, to);
+		QTest::mouseRelease(key, Qt::LeftButton, Qt::NoModifier, to);
+	};
+
+	drag(QPoint(key->rect().right() + 6, key->rect().center().y()));
+	QCOMPARE(target.texts.size(), 1);
+
+	/* Further is changing one's mind, as on any button. */
+	drag(QPoint(key->rect().right() + 20, key->rect().center().y()));
+	QCOMPARE(target.texts.size(), 1);
+
+	/* And letting go of a finger is never a press, edge or not. */
+	thumbs on{ keyboard, {} };
+	on.press(0, key);
+	QVERIFY(key->isDown());
+	keyboard.set_target(nullptr);
+	QVERIFY(!key->isDown());
+	QCOMPARE(target.texts.size(), 1);
+	on.lift(0);
+}
+
 void softkeys_test::a_list_of_completions_takes_no_key_from_the_keyboard() {
 	choice_restored restore;
 	form_window phone;

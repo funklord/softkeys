@@ -277,6 +277,26 @@ fields for a name use such a list (qtkit's `qtkit_choice_edit`). While the
 keyboard is shown, `sk_touch_chords` takes a press over a key before the
 popup does, and leaves the list its own. Other popups close, as they should.
 
+**Two thumbs lost letters (2026-12-23).** Qt makes mouse events from one
+finger only, so a letter pressed before the last was let go of was never
+typed: "qwe" at speed came out "qe". The chords' handler knew, and took
+touches only from a modifier on, to leave the key row its scrolling; the
+keyboard does not scroll, so it asks for every finger on a key now
+(`sk_touch_chords::take_every_key`). A key is sent when its finger lifts or
+when the next goes down, so letters come in the order they were pressed
+whichever thumb lifts first, and a Shift pressed after a letter is not on it.
+Three things follow from the touches no longer being Qt's:
+- with a popup open Qt gives touches to no widget, so a finger on a key is
+  then followed at the window, or its key would have stayed down for ever;
+- `QGuiApplication::mouseButtons()` is empty with a finger on a key, so
+  `sk_form_keyboard` asks `sk_keyboard::key_under_finger()` as well;
+- a keyboard hidden or given another target under a finger lets go of it,
+  where the letter used to go to the new target.
+
+**A key is still pressed 8dp past its edge (2026-12-23)**, Android's own
+slop for a button. A thumb rolls as it lifts, and a letter that ended a pixel
+outside a 33dp key was not typed. Further off is still a change of mind.
+
 ## 7. Open
 
 - **Licence:** none chosen; the holder's to decide.

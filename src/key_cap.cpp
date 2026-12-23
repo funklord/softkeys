@@ -53,6 +53,11 @@ bool sk_key_cap::release_is_lost() const {
 	return modal && !modal->isAncestorOf(this);
 }
 
+bool sk_key_cap::hitButton(const QPoint &at) const {
+	return rect().adjusted(-SK_TOUCH_SLOP_DP, -SK_TOUCH_SLOP_DP,
+	                       SK_TOUCH_SLOP_DP, SK_TOUCH_SLOP_DP).contains(at);
+}
+
 void sk_key_cap::timerEvent(QTimerEvent *event) {
 	if (isDown() && release_is_lost()) {
 		setDown(false);

@@ -91,6 +91,12 @@ public:
 	 */
 	void follow_catalog();
 
+	/*
+	 * Whether a finger is on a key now. QGuiApplication::mouseButtons()
+	 * does not say, since the keyboard takes its touches itself.
+	 */
+	bool key_under_finger() const;
+
 	sk_catalog::style_t style() const { return m_style; }
 
 	/*

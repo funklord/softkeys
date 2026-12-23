@@ -187,7 +187,7 @@ void sk_form_keyboard::refresh() {
 	 * changes at the press, so done at once the button being pressed slides
 	 * out from under the finger and is never clicked.
 	 */
-	if (QGuiApplication::mouseButtons() != Qt::NoButton) {
+	if (QGuiApplication::mouseButtons() != Qt::NoButton || m_keyboard->key_under_finger()) {
 		wait_for_release();
 		return;
 	}

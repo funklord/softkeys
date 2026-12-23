@@ -342,6 +342,7 @@ sk_keyboard::sk_keyboard(sk_target *target, QWidget *parent)
 	m_touch = new sk_touch_chords(this);
 	m_touch->watch(m_halves[0]);
 	m_touch->watch(m_halves[1]);
+	m_touch->take_every_key();
 
 	/*
 	 * Two thumbs (sec 6.2): a finger resting on a modifier holds it on
@@ -924,6 +925,10 @@ void sk_keyboard::apply_bottom_height() {
 	}
 }
 
+bool sk_keyboard::key_under_finger() const {
+	return m_touch->pressing();
+}
+
 void sk_keyboard::showEvent(QShowEvent *event) {
 	QWidget::showEvent(event);
 	m_touch->set_past_completions(true);
@@ -933,6 +938,9 @@ void sk_keyboard::showEvent(QShowEvent *event) {
 void sk_keyboard::hideEvent(QHideEvent *event) {
 	QWidget::hideEvent(event);
 	m_touch->set_past_completions(false);
+
+	/* A key under a finger would go on repeating where nobody sees it. */
+	m_touch->cancel();
 	update_halves();
 }
 
