@@ -63,7 +63,8 @@ public:
 	/*
 	 * The keys' height, in dp, as height_chosen gave it when somebody
 	 * dragged the bar; 0 for their own, held to three fifths of the
-	 * window so a phone on its side still shows the field.
+	 * window so a phone on its side still shows the field. Either gives
+	 * way, down to small keys, to what the rest of the window needs.
 	 */
 	void set_key_area_height(int height_dp);
 

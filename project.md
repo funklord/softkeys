@@ -142,6 +142,9 @@ key on this one switches back.
    - the layout, the script and the pages are one per application too, so a
      form keyboard draws its keys again when it is next typed on if another
      window or a setting changed them (`sk_keyboard::follow_catalog`).
+   - the keys give way, down to the smallest a drag may make them, to what the
+     rest of the window needs. A form with no scroll area pushed the last row
+     off a phone's screen (2026-12-23); one needing more than that still does.
    The choice of keyboard is one per application, so a dialog follows its
    window. **Rejected: one object serving every window by itself**, dialogs
    included, since it would have to alter layouts it does not own; a dialog

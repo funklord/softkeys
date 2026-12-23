@@ -15,6 +15,7 @@
 #include "softkeys/keyboard.h"
 #include "softkeys/keyboard_switch.h"
 #include "softkeys/metrics.h"
+#include "softkeys/resize_grip.h"
 
 namespace {
 
@@ -266,14 +267,26 @@ void sk_form_keyboard::fit() {
 		if (m_numeric) m_keyboard->show_page(QStringLiteral("numbers"));
 	}
 
-	int height = m_chosen_height;
-	if (height <= 0) {
-		const int rows = m_keyboard->row_count();
-		const int natural = rows * SK_TOUCH_TARGET_DP + rows - 1;
-		const int most = m_window->height() * 3 / 5;
-		height = natural > most ? most : 0;
+	const int rows = m_keyboard->row_count();
+	const int natural = rows * SK_TOUCH_TARGET_DP + rows - 1;
+	int most = m_window->height() * 3 / 5;
+
+	/*
+	 * And no more than the rest of the window can give up. A phone's window
+	 * is the screen and does not grow, so where a form without a scroll area
+	 * needs most of it, the keyboard's last row was below the edge.
+	 */
+	if (const QLayout *layout = m_window->layout()) {
+		/* Hidden, it takes nothing yet, nor does the gap there will be beside it. */
+		const int ours = isHidden() ? -qMax(0, layout->spacing()) : minimumSizeHint().height();
+		const int rest = layout->totalMinimumSize().height() - ours;
+		most = qMin(most, m_window->height() - rest - sk_resize_grip::THICKNESS_DP);
 	}
-	m_keyboard->set_bottom_height(height);
+
+	/* 0 is the keys' own height, and the least there is is the keyboard's to say. */
+	const int wanted = m_chosen_height > 0 ? m_chosen_height : natural;
+	const int height = qMax(1, qMin(wanted, most));
+	m_keyboard->set_bottom_height(m_chosen_height <= 0 && natural <= most ? 0 : height);
 }
 
 void sk_form_keyboard::set_style(sk_catalog::style_t style) {

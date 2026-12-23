@@ -178,6 +178,7 @@ private slots:
 	void a_field_the_form_keyboard_covered_is_scrolled_back();
 	void the_system_keyboard_stays_down_only_where_softkeys_is();
 	void a_form_keyboard_leaves_room_on_a_phone_on_its_side();
+	void a_form_keyboard_fits_beside_what_the_window_needs();
 	void a_held_key_repeats_only_where_that_types();
 	void a_held_key_stops_at_the_dialog_it_opened();
 	void a_list_of_completions_takes_no_key_from_the_keyboard();
@@ -869,6 +870,35 @@ struct finger {
 	}
 	void lift() { QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, at); }
 };
+
+void softkeys_test::a_form_keyboard_fits_beside_what_the_window_needs() {
+	choice_restored restore;
+	form_window phone;
+	QWidget *content = new QWidget;
+	content->setMinimumHeight(500);
+	phone.column->addWidget(content);
+	QLineEdit *edit = new QLineEdit(content);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QTest::qWait(50);
+
+	/* A phone's window is the screen: here it grew by what did not fit. */
+	QCOMPARE(phone.window.height(), 700);
+	QVERIFY(phone.form->geometry().bottom() < 700);
+
+	/* With a height somebody chose too, and their own size once there is room. */
+	phone.form->set_key_area_height(300);
+	QTest::qWait(50);
+	QCOMPARE(phone.window.height(), 700);
+	phone.form->set_key_area_height(0);
+	content->setMinimumHeight(100);
+	QTest::qWait(50);
+	phone.window.resize(400, 701);
+	QTest::qWait(50);
+	QCOMPARE(button_labelled(*phone.form, QStringLiteral("q"))->height(), 48);
+}
 
 /*
  * What repeats under a finger, in a form: not Enter in a line, which opens
