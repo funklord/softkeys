@@ -107,6 +107,14 @@ struct form_window {
 	}
 };
 
+/*
+ * For a test that is not about repeating: on a busy machine half a second
+ * goes by within a tap, and the key rightly repeats.
+ */
+void hold_without_repeating(QWidget &keyboard) {
+	for (sk_key_cap *key : keyboard.findChildren<sk_key_cap *>()) key->setAutoRepeatDelay(60000);
+}
+
 /* Fingers on a window, by number, each on the middle of a key. */
 struct thumbs {
 	QWidget &window;
@@ -166,6 +174,7 @@ private slots:
 	void a_list_of_completions_takes_no_key_from_the_keyboard();
 	void two_thumbs_typing_fast_lose_no_letter();
 	void two_thumbs_type_past_a_list_of_completions();
+	void a_touch_taken_away_lets_go_past_a_list_too();
 	void a_key_let_go_of_under_one_finger_stays_let_go();
 	void a_finger_that_drifts_off_a_keys_edge_still_types();
 	void a_cell_being_edited_stays_in_view();
@@ -928,6 +937,7 @@ void softkeys_test::two_thumbs_typing_fast_lose_no_letter() {
 	edit->setFocus();
 	QVERIFY(phone.form->isVisible());
 	QCoreApplication::processEvents();
+	hold_without_repeating(*phone.form);
 	const auto key = [&](const char *label) {
 		return button_labelled(*phone.form, QString::fromUtf8(label));
 	};
@@ -986,6 +996,7 @@ void softkeys_test::two_thumbs_type_past_a_list_of_completions() {
 	edit->setFocus();
 	QVERIFY(phone.form->isVisible());
 	QCoreApplication::processEvents();
+	hold_without_repeating(*phone.form);
 	const auto key = [&](const char *label) {
 		return button_labelled(*phone.form, QString::fromLatin1(label));
 	};
@@ -1002,9 +1013,39 @@ void softkeys_test::two_thumbs_type_past_a_list_of_completions() {
 	on.press(1, key("r"));
 	on.lift(0);
 	on.lift(1);
-	QTest::qWait(700);   /* past the repeat delay: nothing is left held */
+	for (QAbstractButton *button : phone.form->findChildren<QAbstractButton *>()) {
+		QVERIFY2(!button->isDown(), qPrintable(button->text()));
+	}
 	QCOMPARE(edit->text(), QStringLiteral("qwer"));
 	QVERIFY(QApplication::activePopupWidget());
+}
+
+void softkeys_test::a_touch_taken_away_lets_go_past_a_list_too() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	edit->setCompleter(new QCompleter({ QStringLiteral("qwerty"), QStringLiteral("qwertz") }, edit));
+	phone.column->addWidget(edit);
+	phone.column->addStretch(1);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QCoreApplication::processEvents();
+	hold_without_repeating(*phone.form);
+	button_labelled(*phone.form, QStringLiteral("q"))->click();
+	QTRY_VERIFY(QApplication::activePopupWidget());
+
+	/* The system says so with no finger named. */
+	thumbs on{ phone.window, {} };
+	QAbstractButton *key = button_labelled(*phone.form, QStringLiteral("t"));
+	on.press(0, key);
+	QVERIFY(key->isDown());
+	QTouchEvent cancelled(QEvent::TouchCancel, thumbs::screen());
+	QCoreApplication::sendEvent(phone.window.windowHandle(), &cancelled);
+	QVERIFY(!key->isDown());
+	QCOMPARE(edit->text(), QStringLiteral("q"));
+	on.lift(0);
 }
 
 /* Hidden, or given to another target, under a finger: it types nothing. */
@@ -1018,6 +1059,7 @@ void softkeys_test::a_key_let_go_of_under_one_finger_stays_let_go() {
 	window.resize(400, 400);
 	window.show();
 	QVERIFY(QTest::qWaitForWindowExposed(&window));
+	hold_without_repeating(*keyboard);
 
 	thumbs on{ window, {} };
 	on.press(0, button_labelled(*keyboard, QStringLiteral("q")));
@@ -1032,7 +1074,6 @@ void softkeys_test::a_key_let_go_of_under_one_finger_stays_let_go() {
 	keyboard->hide();
 	QVERIFY(!held->isDown());
 	on.lift(0);
-	QTest::qWait(700);
 	QVERIFY(second.texts.isEmpty());
 }
 
@@ -1042,6 +1083,7 @@ void softkeys_test::a_finger_that_drifts_off_a_keys_edge_still_types() {
 	keyboard.resize(400, 300);
 	keyboard.show();
 	QVERIFY(QTest::qWaitForWindowExposed(&keyboard));
+	hold_without_repeating(keyboard);
 	QAbstractButton *key = button_labelled(keyboard, QStringLiteral("g"));
 	const auto drag = [&](const QPoint &to) {
 		QTest::mousePress(key, Qt::LeftButton, Qt::NoModifier, key->rect().center());
@@ -1108,6 +1150,7 @@ void softkeys_test::a_list_of_completions_takes_no_key_from_the_keyboard() {
 	edit->setFocus();
 	QVERIFY(phone.form->isVisible());
 	QCoreApplication::processEvents();
+	hold_without_repeating(*phone.form);
 
 	QWindow *handle = phone.window.windowHandle();
 	for (const char *letter : { "q", "w", "e", "r" }) {
@@ -1123,6 +1166,7 @@ void softkeys_test::a_list_of_completions_takes_no_key_from_the_keyboard() {
 
 	/* Held until it has repeated with the list open, and let go of then. */
 	QAbstractButton *erase = button_labelled(*phone.form, QStringLiteral("Bksp"));
+	sk_set_key_repeat(erase);
 	const QPoint at = erase->mapTo(&phone.window, erase->rect().center());
 	QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, at);
 	QTRY_COMPARE(edit->text(), QString());

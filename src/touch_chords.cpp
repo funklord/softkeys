@@ -146,6 +146,12 @@ bool sk_touch_chords::eventFilter(QObject *watched, QEvent *event) {
  * the mouse. Followed here to its end, since Qt knows of no widget for it.
  */
 bool sk_touch_chords::touch_past_popup(QTouchEvent *event) {
+	/* It names no finger, and with a popup open no widget would hear it. */
+	if (event->type() == QEvent::TouchCancel) {
+		if (!m_fingers.isEmpty()) cancel();
+		return false;
+	}
+
 	const QWidget *popup = QApplication::activePopupWidget();
 	const bool listed = m_every_key && sk_is_completion_list(popup);
 
