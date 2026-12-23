@@ -297,6 +297,10 @@ Three things follow from the touches no longer being Qt's:
 slop for a button. A thumb rolls as it lifts, and a letter that ended a pixel
 outside a 33dp key was not typed. Further off is still a change of mind.
 
+**A cell being edited went behind the keyboard (2026-12-23).** The field was
+scrolled back into view in a `QScrollArea` alone, and a table or a list is
+not one.
+
 ## 7. Open
 
 - **Licence:** none chosen; the holder's to decide.

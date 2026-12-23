@@ -1,5 +1,6 @@
 #include "softkeys/form_keyboard.h"
 
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QEvent>
 #include <QInputMethod>
@@ -280,6 +281,15 @@ void sk_form_keyboard::reveal_field() {
 
 	const QRect cursor = field->inputMethodQuery(Qt::ImCursorRectangle).toRect();
 	for (QWidget *at = field->parentWidget(); at && at != m_window; at = at->parentWidget()) {
+		/* A cell being edited, in a table or a list that now shows fewer rows. */
+		QAbstractItemView *view = qobject_cast<QAbstractItemView *>(at);
+		if (view && view->viewport()->isAncestorOf(field)) {
+			const QPoint middle = field->mapTo(view->viewport(), field->rect().center());
+			const QModelIndex cell = view->indexAt(middle);
+			view->scrollTo(cell.isValid() ? cell : view->currentIndex());
+			continue;
+		}
+
 		QScrollArea *area = qobject_cast<QScrollArea *>(at);
 		if (!area || !area->widget() || !area->widget()->isAncestorOf(field)) continue;
 

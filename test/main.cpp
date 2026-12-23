@@ -16,6 +16,7 @@
 #include <QScrollArea>
 #include <QSignalSpy>
 #include <QSpinBox>
+#include <QTableWidget>
 #include <QVBoxLayout>
 #include <QtTest>
 
@@ -167,6 +168,7 @@ private slots:
 	void two_thumbs_type_past_a_list_of_completions();
 	void a_key_let_go_of_under_one_finger_stays_let_go();
 	void a_finger_that_drifts_off_a_keys_edge_still_types();
+	void a_cell_being_edited_stays_in_view();
 	void the_editing_page_cuts_pastes_undoes_and_selects();
 	void pages_are_the_applications_choice();
 	void a_half_header_sits_above_the_keys_and_survives_a_rebuild();
@@ -1062,6 +1064,36 @@ void softkeys_test::a_finger_that_drifts_off_a_keys_edge_still_types() {
 	QVERIFY(!key->isDown());
 	QCOMPARE(target.texts.size(), 1);
 	on.lift(0);
+}
+
+void softkeys_test::a_cell_being_edited_stays_in_view() {
+	choice_restored restore;
+	form_window phone;
+	QTableWidget *table = new QTableWidget(30, 2);
+	phone.column->addWidget(table);
+	QVERIFY(phone.show());
+	QCoreApplication::processEvents();
+
+	/* The lowest whole row there is before the keyboard takes its room. */
+	const int row = table->rowAt(table->viewport()->height() - 1) - 1;
+	QVERIFY(row > 5);
+	table->setCurrentCell(row, 0);
+	sk_form_keyboard::set_in_use(true);
+	table->editItem(table->item(row, 0) ? table->item(row, 0) : [&] {
+		QTableWidgetItem *item = new QTableWidgetItem;
+		table->setItem(row, 0, item);
+		return item;
+	}());
+	QTRY_VERIFY(phone.form->isVisible());
+	QTest::qWait(50);
+
+	QLineEdit *editor = table->viewport()->findChild<QLineEdit *>();
+	QVERIFY(editor);
+	QVERIFY(editor->hasFocus());
+	QVERIFY2(table->viewport()->rect().contains(editor->geometry().center()),
+	         qPrintable(QString::number(editor->geometry().center().y())));
+	button_labelled(*phone.form, QStringLiteral("q"))->click();
+	QCOMPARE(editor->text(), QStringLiteral("q"));
 }
 
 void softkeys_test::a_list_of_completions_takes_no_key_from_the_keyboard() {
