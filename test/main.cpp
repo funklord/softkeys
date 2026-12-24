@@ -25,6 +25,7 @@
 #include "softkeys/focus_target.h"
 #include "softkeys/form_keyboard.h"
 #include "softkeys/key_cap.h"
+#include "softkeys/key_row.h"
 #include "softkeys/keyboard.h"
 #include "softkeys/keyboard_layout.h"
 #include "softkeys/keyboard_switch.h"
@@ -194,6 +195,8 @@ private slots:
 	void a_field_let_go_of_among_keys_does_not_keep_the_keyboard();
 	void a_waiting_accent_leaves_shift_to_the_key();
 	void the_letters_stay_true_to_the_keys_in_every_language();
+	void a_custom_layout_is_judged_and_kept();
+	void a_custom_row_has_function_keys_and_shows_when_edited();
 	void a_key_let_go_of_under_one_finger_stays_let_go();
 	void a_finger_that_drifts_off_a_keys_edge_still_types();
 	void a_cell_being_edited_stays_in_view();
@@ -1453,6 +1456,65 @@ void softkeys_test::the_letters_stay_true_to_the_keys_in_every_language() {
 	semicolon->click();
 	QCOMPARE(target.texts.size(), 1);
 	QCOMPARE(target.texts.first().first, QStringLiteral("q"));
+}
+
+void softkeys_test::a_custom_layout_is_judged_and_kept() {
+	layout_restored layout;
+	QString why;
+
+	/* The same answer whichever half is showing. */
+	for (const bool latin : { true, false }) {
+		sk_set_latin_mode(latin);
+		QVERIFY2(sk_set_custom_layout(QStringLiteral("Mine"),
+		                              sk_shipped_layout_slots(QStringLiteral("ru")), &why),
+		         qPrintable(why));
+		QCOMPARE(sk_latin_mode(), latin);
+	}
+
+	/* A place left out is a gap, and no key that types a NUL. */
+	QList<sk_custom_slot_t> rows = sk_shipped_layout_slots(QStringLiteral("se"));
+	for (int i = rows.size() - 1; i >= 0; --i) {
+		if (rows.at(i).slot == QLatin1String("AD11")) rows.removeAt(i);
+		else if (rows.at(i).slot == QLatin1String("AC10")) rows[i].level[0].clear();
+	}
+	QVERIFY2(sk_set_custom_layout(QStringLiteral("Mine"), rows, &why), qPrintable(why));
+	for (const sk_catalog::style_t style : { sk_catalog::STYLE_COMPACT, sk_catalog::STYLE_FULL }) {
+		for (const sk_group_t &group : sk_catalog::instance().all(style)) {
+			for (const QList<sk_key_t> &row : group.rows) {
+				for (const sk_key_t &key : row) {
+					if (key.kind == sk_key_t::TEXT) QVERIFY2(key.value != 0, qPrintable(key.label));
+				}
+			}
+		}
+	}
+
+	/* Chosen, so the language's does not come back with the next window. */
+	sk_follow_languages({ QStringLiteral("de-DE") });
+	QCOMPARE(sk_keyboard_layout(), QStringLiteral("custom"));
+}
+
+void softkeys_test::a_custom_row_has_function_keys_and_shows_when_edited() {
+	const QString first = QStringLiteral("esc tab ctrl alt left down up right gap f1 f12");
+	const QList<sk_key_t> keys = sk_parse_key_row(first);
+	QCOMPARE(keys.size(), 11);
+	QCOMPARE(keys.last().value, int(Qt::Key_F12));
+	QCOMPARE(sk_key_row_spec(keys), first);
+
+	sk_key_row_catalog &catalog = sk_key_row_catalog::instance();
+	const QList<sk_key_t> before = catalog.by_id(QStringLiteral("custom"))->keys;
+	QVERIFY(catalog.set_custom(keys));
+	recording_target target;
+	sk_key_row row(&target);
+	row.set_layout(QStringLiteral("custom"));
+	QVERIFY(button_labelled(row, QStringLiteral("F1")));
+	const int children = row.findChildren<QWidget *>().size();
+
+	QVERIFY(catalog.set_custom(sk_parse_key_row(QStringLiteral("esc tab ctrl alt left down up right gap f2 f3"))));
+	row.set_layout(QStringLiteral("custom"));
+	QVERIFY(button_labelled(row, QStringLiteral("F2")));
+	QVERIFY(!button_labelled(row, QStringLiteral("F1")));
+	QCOMPARE(row.findChildren<QWidget *>().size(), children);
+	catalog.set_custom(before);
 }
 
 /* Hidden, or given to another target, under a finger: it types nothing. */

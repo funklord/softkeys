@@ -93,6 +93,19 @@ const token_t SK_KEY_WORDS[] = {
 	{ "alt",   sk_key_t::MODIFIER, 0, SK_MOD_ALT,   "Alt" },
 	{ "shift", sk_key_t::MODIFIER, 0, SK_MOD_SHIFT, "Shift" },
 
+	{ "f1",   sk_key_t::KEY, Qt::Key_F1,  0, "F1" },
+	{ "f2",   sk_key_t::KEY, Qt::Key_F2,  0, "F2" },
+	{ "f3",   sk_key_t::KEY, Qt::Key_F3,  0, "F3" },
+	{ "f4",   sk_key_t::KEY, Qt::Key_F4,  0, "F4" },
+	{ "f5",   sk_key_t::KEY, Qt::Key_F5,  0, "F5" },
+	{ "f6",   sk_key_t::KEY, Qt::Key_F6,  0, "F6" },
+	{ "f7",   sk_key_t::KEY, Qt::Key_F7,  0, "F7" },
+	{ "f8",   sk_key_t::KEY, Qt::Key_F8,  0, "F8" },
+	{ "f9",   sk_key_t::KEY, Qt::Key_F9,  0, "F9" },
+	{ "f10",  sk_key_t::KEY, Qt::Key_F10, 0, "F10" },
+	{ "f11",  sk_key_t::KEY, Qt::Key_F11, 0, "F11" },
+	{ "f12",  sk_key_t::KEY, Qt::Key_F12, 0, "F12" },
+
 	{ "fn",    sk_key_t::FUNCTION_TOGGLE, 0, 0, "Fn" },
 	{ "gap",   sk_key_t::SPACER,          0, 0, "" }
 };
@@ -415,6 +428,7 @@ bool sk_key_row_catalog::set_custom(const QList<sk_key_t> &keys) {
 		if (layout.id != QStringLiteral("custom")) continue;
 
 		layout.keys = keys;
+		++m_revision;
 		return true;
 	}
 

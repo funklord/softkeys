@@ -118,9 +118,10 @@ void sk_key_row::set_layout(const QString &id) {
 	const sk_key_row_catalog &catalog = sk_key_row_catalog::instance();
 
 	const QString wanted = catalog.effective_id(id);
-	if (wanted == m_layout_id && !m_buttons.isEmpty()) return;
+	if (wanted == m_layout_id && m_revision == catalog.revision() && !m_buttons.isEmpty()) return;
 
 	m_layout_id = wanted;
+	m_revision = catalog.revision();
 
 	/*
 	 * An unknown layout falls back to the default rather than to an empty
@@ -140,7 +141,10 @@ void sk_key_row::set_layout(const QString &id) {
 	if (!row) return;
 
 	/* The stretch is re-added after the keys, so it stays last. */
-	while (QLayoutItem *item = row->takeAt(0)) delete item;
+	while (QLayoutItem *item = row->takeAt(0)) {
+		delete item->widget();   /* a gap; the keys have gone */
+		delete item;
+	}
 
 	/*
 	 * Either the layout's own keys or F1..F12, depending on whether Fn is

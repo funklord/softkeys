@@ -1771,6 +1771,9 @@ const sk_layout_t *g_layout = &SK_LAYOUTS[0];
  */
 bool g_latin_mode = true;
 
+/* Whether somebody chose a layout, or it is the language's. */
+bool g_layout_chosen = false;
+
 /*
  * The compact pages an application asked for, in the order the side
  * button walks them (sec 4: the application chooses). The default is the
@@ -1985,9 +1988,15 @@ sk_key_t literal(char ch, int span = 2) {
  */
 sk_key_t slot_key(const char *id, int span) {
 	const sk_layout_slot_t *entry = layout_slot(id);
-	if (!entry) return text_key(QString::fromUtf8(id), 0, span);
+	const QString plain = entry ? QString::fromUtf8(entry->level[0]) : QString();
+	if (plain.isEmpty()) {
+		sk_key_t none = text_key(QString::fromUtf8(id), 0, span);
 
-	const QString plain = QString::fromUtf8(entry->level[0]);
+		/* Somebody's own layout may leave a place out; a gap types nothing. */
+		if (qstrcmp(g_layout->id, "custom") == 0) none.kind = sk_key_t::SPACER;
+		return none;
+	}
+
 	sk_key_t key = text_key(plain, char32_t(plain.at(0).unicode()), span);
 	apply_levels(key, entry);
 	key.dead = dead_levels(entry->slot);
@@ -3212,6 +3221,14 @@ bool sk_set_custom_layout(const QString &display_name,
 	g_custom_layout.count = g_custom_entries.size();
 
 	g_layout = &g_custom_layout;
+
+	/*
+	 * A layout in another script types ASCII by its Latin half, which is US
+	 * International and not what was written here; so the levels are looked
+	 * at in its own. Not in whichever half happened to be shown.
+	 */
+	const bool latin_mode = g_latin_mode;
+	g_latin_mode = true;
 	sk_catalog::instance().rebuild();
 
 	QString reason;
@@ -3219,6 +3236,9 @@ bool sk_set_custom_layout(const QString &display_name,
 	        unreachable_printables(sk_catalog::STYLE_COMPACT);
 	const QString missing_full =
 	        unreachable_printables(sk_catalog::STYLE_FULL);
+
+	g_latin_mode = false;
+	sk_catalog::instance().rebuild();
 
 	if (!missing_compact.isEmpty() || !missing_full.isEmpty()) {
 		reason = QStringLiteral("cannot type: %1")
@@ -3228,6 +3248,7 @@ bool sk_set_custom_layout(const QString &display_name,
 		reason = QStringLiteral("shows a level no modifier on it can reach");
 	}
 
+	g_latin_mode = latin_mode;
 	if (!reason.isEmpty()) {
 		g_custom_bytes = kept_bytes;
 		g_custom_entries = kept_entries;
@@ -3243,6 +3264,8 @@ bool sk_set_custom_layout(const QString &display_name,
 		return fail(reason);
 	}
 
+	sk_catalog::instance().rebuild();
+	g_layout_chosen = true;
 	return true;
 }
 
@@ -3326,9 +3349,8 @@ bool sk_set_compact_pages(const QStringList &ids, QString *why) {
 
 namespace {
 
-/* What nobody has chosen otherwise, and whether somebody has. */
+/* What nobody has chosen otherwise. */
 QString g_default_layout;
-bool g_layout_chosen = false;
 
 bool use_layout(const QString &id);
 

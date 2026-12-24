@@ -103,6 +103,7 @@ private:
 
 	/* Every button in the row, so a layout change can clear it. */
 	QList<QAbstractButton *> m_buttons;
+	int m_revision = -1;   /* of the catalogue m_buttons came from */
 	QList<QAbstractButton *> m_modifier_buttons;
 	QList<quint8> m_modifier_values;
 };

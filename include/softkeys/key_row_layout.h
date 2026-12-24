@@ -239,8 +239,12 @@ public:
 	 */
 	bool set_custom(const QList<sk_key_t> &keys);
 
+	/* Changes with the custom row, whose id does not. */
+	int revision() const { return m_revision; }
+
 private:
 	QList<sk_key_row_layout_t> m_layouts;
+	int m_revision = 0;
 };
 
 #endif /* SK_KEY_ROW_LAYOUT_H */
