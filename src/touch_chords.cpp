@@ -3,9 +3,11 @@
 #include <QAbstractButton>
 #include <QApplication>
 #include <QCoreApplication>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QTouchEvent>
 #include <QWidget>
+#include <QWindow>
 
 #include "softkeys/key_cap.h"
 
@@ -18,6 +20,9 @@ namespace {
 int g_sending = 0;
 
 bool g_finger_down = false;
+
+/* Whether the last press was a finger's, and not a mouse of its own. */
+bool g_by_touch = false;
 
 /*
  * One mouse event straight to the button, not through the window: each
@@ -51,6 +56,12 @@ void sk_follow_fingers(const QEvent *event) {
 	switch (event->type()) {
 	case QEvent::TouchBegin:
 		g_finger_down = true;
+		g_by_touch = true;
+		break;
+	case QEvent::MouseButtonPress:
+		if (static_cast<const QMouseEvent *>(event)->source() == Qt::MouseEventNotSynthesized) {
+			g_by_touch = false;
+		}
 		break;
 	case QEvent::TouchEnd:
 	case QEvent::TouchCancel:
@@ -62,8 +73,8 @@ void sk_follow_fingers(const QEvent *event) {
 	}
 }
 
-bool sk_finger_down() {
-	return g_finger_down;
+bool sk_pointer_down() {
+	return g_finger_down || (!g_by_touch && QGuiApplication::mouseButtons() != Qt::NoButton);
 }
 
 bool sk_is_completion_list(const QWidget *popup) {
@@ -139,12 +150,16 @@ bool sk_touch_chords::eventFilter(QObject *watched, QEvent *event) {
 		case QEvent::MouseButtonDblClick:
 		case QEvent::MouseMove:
 		case QEvent::MouseButtonRelease:
+			/* Qt's own, of the finger on the key, would slide the tap off. */
+			if (m_tap_window && static_cast<QMouseEvent *>(event)->source()
+			                            == Qt::MouseEventSynthesizedByQt) return true;
 			return past_completions(static_cast<QMouseEvent *>(event));
 		case QEvent::TouchBegin:
 		case QEvent::TouchUpdate:
 		case QEvent::TouchEnd:
 		case QEvent::TouchCancel:
 			sk_follow_fingers(event);
+			carry_tap(static_cast<QWindow *>(watched), static_cast<QTouchEvent *>(event));
 			return touch_past_popup(static_cast<QTouchEvent *>(event));
 		default:
 			return false;
@@ -199,6 +214,56 @@ bool sk_touch_chords::touch_past_popup(QTouchEvent *event) {
 		}
 	}
 	return ours && touch(event, true);
+}
+
+/*
+ * Qt makes a mouse of the first finger only, so with a thumb still on a key
+ * a tap by the other on the form's own button or field was lost: the last
+ * letter, then Send. That finger is made the mouse here, for the window to
+ * give to what is under it, and the letter is sent before it.
+ */
+void sk_touch_chords::carry_tap(QWindow *window, QTouchEvent *event) {
+	if (event->type() == QEvent::TouchCancel) {
+		if (m_tap_window) send_tap(QEvent::MouseButtonRelease, QPointF(-1000, -1000));
+		m_tap_window = nullptr;
+		return;
+	}
+	for (const QEventPoint &point : event->points()) {
+		const QPointF global = point.globalPosition();
+		if (point.state() == QEventPoint::State::Pressed) {
+			if (!m_carries_taps || m_tap_window || !pressing() || m_fingers.contains(point.id())) continue;
+			if (QApplication::activePopupWidget() || on_board(global)) continue;
+			m_tap_window = window;
+			m_tap_id = point.id();
+			let_go_of_keys(point.id());
+			send_tap(QEvent::MouseButtonPress, global);
+		} else if (m_tap_window && point.id() == m_tap_id) {
+			if (point.state() == QEventPoint::State::Updated) {
+				send_tap(QEvent::MouseMove, global);
+			} else if (point.state() == QEventPoint::State::Released) {
+				send_tap(QEvent::MouseButtonRelease, global);
+				m_tap_window = nullptr;
+			}
+		}
+	}
+}
+
+void sk_touch_chords::send_tap(QEvent::Type type, const QPointF &global) {
+	if (!m_tap_window) return;
+	const QPointF local = m_tap_window->mapFromGlobal(global);
+	const Qt::MouseButton changed = type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton;
+	const Qt::MouseButtons down = type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton;
+	QMouseEvent mouse(type, local, local, global, changed, down, Qt::NoModifier,
+	                  Qt::MouseEventSynthesizedByApplication);
+	QCoreApplication::sendEvent(m_tap_window, &mouse);
+}
+
+bool sk_touch_chords::on_board(const QPointF &global) const {
+	for (const QPointer<QWidget> &board : m_boards) {
+		if (board && board->isVisible()
+		            && board->rect().contains(board->mapFromGlobal(global).toPoint())) return true;
+	}
+	return false;
 }
 
 bool sk_touch_chords::touch(QTouchEvent *event, bool at_window) {

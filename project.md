@@ -297,7 +297,7 @@ keyboard does not scroll, so it asks for every finger on a key now
 (`sk_touch_chords::take_every_key`). A key is sent when its finger lifts or
 when the next goes down, so letters come in the order they were pressed
 whichever thumb lifts first, and a Shift pressed after a letter is not on it.
-Five things follow from the touches no longer being Qt's:
+Six things follow from the touches no longer being Qt's:
 - with a popup open Qt gives touches to no widget, so a finger on a key is
   then followed at the window, or its key would have stayed down for ever;
 - a finger is known of before the key pressed last is sent, since that may run
@@ -311,6 +311,10 @@ Five things follow from the touches no longer being Qt's:
   has not finished with, so the next finger of its number was let go of on the
   keyboard behind, and the dialog's first letter repeated for ever (the same
   emulator and day);
+- in a form a finger that lands beside the keyboard with another on a key is
+  made the mouse (`carry_tap`), after the letter is sent: Qt makes one of the
+  first finger only, so the last letter and then Send, with the first thumb
+  not yet up, did nothing. Not in a terminal, which takes touches of its own;
 - `QGuiApplication::mouseButtons()` is empty with a finger on a key, so
   `sk_form_keyboard` asks `sk_keyboard::key_under_finger()` as well;
 - a keyboard hidden or given another target under a finger lets go of it,

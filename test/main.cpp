@@ -190,6 +190,8 @@ private slots:
 	void a_touch_taken_away_lets_go_past_a_list_too();
 	void a_finger_lifted_while_the_last_key_is_sent_lets_go();
 	void a_dialog_opened_by_enter_types_with_its_own_keyboard();
+	void a_tap_beside_the_keyboard_counts_with_a_thumb_on_a_key();
+	void a_field_let_go_of_among_keys_does_not_keep_the_keyboard();
 	void a_key_let_go_of_under_one_finger_stays_let_go();
 	void a_finger_that_drifts_off_a_keys_edge_still_types();
 	void a_cell_being_edited_stays_in_view();
@@ -1310,6 +1312,84 @@ void softkeys_test::a_dialog_opened_by_enter_types_with_its_own_keyboard() {
 	QVERIFY2(typed.endsWith(QLatin1String("xyx")), qPrintable(typed));
 	QCOMPARE(left_down, QStringList());
 	QVERIFY(!button_labelled(*phone.form, QStringLiteral("a"))->isDown());
+}
+
+/* The last letter, then Send with the other thumb before the first lifts. */
+void softkeys_test::a_tap_beside_the_keyboard_counts_with_a_thumb_on_a_key() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	QLineEdit *second = new QLineEdit;
+	QPushButton *send = new QPushButton(QStringLiteral("Send"));
+	for (QWidget *widget : { static_cast<QWidget *>(edit), static_cast<QWidget *>(second),
+	                         static_cast<QWidget *>(send) }) phone.column->addWidget(widget);
+	phone.column->addStretch(1);
+	send->setFocusPolicy(Qt::NoFocus);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QCoreApplication::processEvents();
+	hold_without_repeating(*phone.form);
+	QString sent;
+	int clicks = 0;
+	connect(send, &QPushButton::clicked, this, [&] { sent = edit->text(); ++clicks; });
+	QAbstractButton *a = button_labelled(*phone.form, QStringLiteral("a"));
+
+	thumbs on{ phone.window, {} };
+	for (const bool key_first : { true, false }) {
+		edit->clear();
+		sent.clear();
+		clicks = 0;
+		on.press(1, a);
+		on.press(2, send);
+		QVERIFY(send->isDown());
+		on.lift(key_first ? 1 : 2);
+		on.lift(key_first ? 2 : 1);
+		QCOMPARE(clicks, 1);
+		QCOMPARE(sent, QStringLiteral("a"));
+		QCOMPARE(edit->text(), QStringLiteral("a"));
+		QVERIFY(!send->isDown());
+	}
+
+	/* And another field is gone to, with the letter in the one before. */
+	edit->clear();
+	on.press(1, a);
+	on.press(2, second);
+	on.lift(1);
+	on.lift(2);
+	QCOMPARE(edit->text(), QStringLiteral("a"));
+	QCOMPARE(QApplication::focusWidget(), static_cast<QWidget *>(second));
+	QTest::qWait(20);
+	QVERIFY(phone.form->isVisible());
+}
+
+/* Qt had the mouse button down from then on, and it was waited for. */
+void softkeys_test::a_field_let_go_of_among_keys_does_not_keep_the_keyboard() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	QLineEdit *second = new QLineEdit;
+	phone.column->addWidget(edit);
+	phone.column->addWidget(second);
+	phone.column->addStretch(1);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QCoreApplication::processEvents();
+	hold_without_repeating(*phone.form);
+
+	thumbs on{ phone.window, {} };
+	on.press(1, second);
+	on.press(2, button_labelled(*phone.form, QStringLiteral("a")));
+	on.press(3, button_labelled(*phone.form, QStringLiteral("s")));
+	on.lift(1);
+	on.lift(2);
+	on.lift(3);
+	QCOMPARE(second->text(), QStringLiteral("as"));
+	sk_form_keyboard::set_in_use(false);
+	QTRY_VERIFY(!phone.form->isVisible());
 }
 
 /* Hidden, or given to another target, under a finger: it types nothing. */

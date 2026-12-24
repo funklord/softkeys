@@ -566,6 +566,7 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 void sk_keyboard::set_prose(bool on) {
 	if (on == m_prose) return;
 	m_prose = on;
+	m_touch->set_carries_taps(on);
 	m_accents.clear();
 	rebuild();
 }

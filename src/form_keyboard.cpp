@@ -227,7 +227,7 @@ void sk_form_keyboard::refresh() {
 	 * out from under the finger and is never clicked, or the field does and
 	 * what took its place is.
 	 */
-	if (QGuiApplication::mouseButtons() != Qt::NoButton || sk_finger_down()
+	if (sk_pointer_down()
 	            || m_keyboard->key_under_finger()) {
 		wait_for_release();
 		return;
