@@ -28,6 +28,39 @@ QList<sk_form_keyboard *> g_forms;
 /* What the application had before the first form keyboard, given back after the last. */
 bool g_auto_sip_before = true;
 
+/*
+ * Whether a finger is on the screen. Qt moves the focus at the touch, before
+ * it has made the mouse press of it, so QGuiApplication::mouseButtons() says
+ * that nothing is down just when it is asked. Heard at the windows, where the
+ * touch comes before anything is done about it.
+ */
+class touch_watch : public QObject {
+public:
+	touch_watch() { qApp->installEventFilter(this); }
+	bool down = false;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override {
+		if (!watched->isWindowType() && watched != qApp) return false;
+		switch (event->type()) {
+		case QEvent::TouchBegin:
+			down = true;
+			break;
+		case QEvent::TouchEnd:
+		case QEvent::TouchCancel:
+		case QEvent::ApplicationStateChange:
+			down = false;
+			break;
+		default:
+			break;
+		}
+		return false;
+	}
+};
+
+/* There from the first form keyboard to the last. */
+touch_watch *g_touch = nullptr;
+
 bool is_field(const QWidget *widget) {
 	return widget && widget->isVisible() && widget->inputMethodQuery(Qt::ImEnabled).toBool();
 }
@@ -85,7 +118,10 @@ sk_form_keyboard::sk_form_keyboard(QWidget *window)
 	});
 	m_window->installEventFilter(this);
 
-	if (g_forms.isEmpty()) g_auto_sip_before = qApp->autoSipEnabled();
+	if (g_forms.isEmpty()) {
+		g_auto_sip_before = qApp->autoSipEnabled();
+		g_touch = new touch_watch;
+	}
 	g_forms.append(this);
 	refresh();
 	refresh_system_keyboard();
@@ -103,8 +139,13 @@ sk_form_keyboard::~sk_form_keyboard() {
 	delete m_switch;
 	delete m_keyboard;
 	m_keyboard = nullptr;
-	if (g_forms.isEmpty()) qApp->setAutoSipEnabled(g_auto_sip_before);
-	else refresh_system_keyboard();
+	if (g_forms.isEmpty()) {
+		qApp->setAutoSipEnabled(g_auto_sip_before);
+		delete g_touch;
+		g_touch = nullptr;
+	} else {
+		refresh_system_keyboard();
+	}
 }
 
 sk_keyboard_switch *sk_form_keyboard::switch_button() const {
@@ -194,9 +235,11 @@ void sk_form_keyboard::refresh() {
 	/*
 	 * Showing and hiding both move what is in the window. The focus
 	 * changes at the press, so done at once the button being pressed slides
-	 * out from under the finger and is never clicked.
+	 * out from under the finger and is never clicked, or the field does and
+	 * what took its place is.
 	 */
-	if (QGuiApplication::mouseButtons() != Qt::NoButton || m_keyboard->key_under_finger()) {
+	if (QGuiApplication::mouseButtons() != Qt::NoButton || g_touch->down
+	            || m_keyboard->key_under_finger()) {
 		wait_for_release();
 		return;
 	}
@@ -231,6 +274,7 @@ bool sk_form_keyboard::eventFilter(QObject *watched, QEvent *event) {
 	 * the next one.
 	 */
 	if (m_waiting && (event->type() == QEvent::MouseButtonRelease
+	                  || event->type() == QEvent::TouchEnd
 	                  || event->type() == QEvent::TouchCancel
 	                  || event->type() == QEvent::ApplicationStateChange)) {
 		m_waiting = false;

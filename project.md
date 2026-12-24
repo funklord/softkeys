@@ -128,7 +128,10 @@ key on this one switches back.
      only while a window with a form keyboard is the active one;
    - **showing and hiding wait for the finger to lift.** The focus moves at
      the press, so a button that takes it would slide down by the keyboard's
-     height and never be clicked. BeerSSH's prompt avoided it by giving its
+     height and never be clicked. A finger is asked about as well as the mouse
+     (2026-12-24): Qt moves the focus at the touch and makes the mouse press
+     after it, which went to what had slid under the finger, so a tap on one
+     field ended in the next (on the emulator; every test had used a mouse). BeerSSH's prompt avoided it by giving its
      buttons no focus, which every application would have had to know;
    - an open combo box list or context menu is not a field left;
    - the field, and the line being typed on, are scrolled back into view;

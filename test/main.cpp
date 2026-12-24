@@ -175,6 +175,7 @@ private slots:
 	void a_form_gets_its_keyboard_from_one_widget();
 	void a_form_keyboard_serves_every_kind_of_field();
 	void a_button_pressed_under_the_form_keyboard_is_clicked();
+	void a_field_touched_keeps_the_focus_as_the_keyboard_comes();
 	void a_field_the_form_keyboard_covered_is_scrolled_back();
 	void the_system_keyboard_stays_down_only_where_softkeys_is();
 	void a_form_keyboard_leaves_room_on_a_phone_on_its_side();
@@ -739,6 +740,37 @@ void softkeys_test::a_button_pressed_under_the_form_keyboard_is_clicked() {
 	QVERIFY(!phone.form->isVisible());
 	QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, field);
 	QTRY_VERIFY(phone.form->isVisible());
+}
+
+/*
+ * By a finger and not a mouse: Qt moves the focus at the touch, and presses
+ * the mouse after, on whatever is there by then.
+ */
+void softkeys_test::a_field_touched_keeps_the_focus_as_the_keyboard_comes() {
+	choice_restored restore;
+	form_window phone;
+	phone.column->addStretch(3);
+	QPlainTextEdit *text = new QPlainTextEdit;
+	text->setFixedHeight(90);
+	phone.column->addWidget(text);
+	phone.column->addStretch(1);
+	QTableWidget *table = new QTableWidget(3, 2);
+	table->setFixedHeight(130);
+	phone.column->addWidget(table);
+	phone.column->addStretch(1);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	phone.window.setFocus();
+	QCoreApplication::processEvents();
+	QVERIFY(!phone.form->isVisible());
+
+	thumbs on{ phone.window, {} };
+	on.press(1, text);
+	QVERIFY(!phone.form->isVisible());
+	QCOMPARE(QApplication::focusWidget(), static_cast<QWidget *>(text));
+	on.lift(1);
+	QTRY_VERIFY(phone.form->isVisible());
+	QCOMPARE(QApplication::focusWidget(), static_cast<QWidget *>(text));
 }
 
 void softkeys_test::a_field_the_form_keyboard_covered_is_scrolled_back() {
