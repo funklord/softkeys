@@ -185,6 +185,7 @@ private slots:
 	void two_thumbs_typing_fast_lose_no_letter();
 	void two_thumbs_type_past_a_list_of_completions();
 	void a_touch_taken_away_lets_go_past_a_list_too();
+	void a_finger_lifted_while_the_last_key_is_sent_lets_go();
 	void a_key_let_go_of_under_one_finger_stays_let_go();
 	void a_finger_that_drifts_off_a_keys_edge_still_types();
 	void a_cell_being_edited_stays_in_view();
@@ -1109,6 +1110,57 @@ void softkeys_test::a_touch_taken_away_lets_go_past_a_list_too() {
 	QVERIFY(!key->isDown());
 	QCOMPARE(edit->text(), QStringLiteral("q"));
 	on.lift(0);
+}
+
+/*
+ * Sending a letter may run an event loop, as opening a list of completions
+ * does on Android, and the fingers go on in it: the second is lifted, or a
+ * third comes down, before the second's key was ever pressed.
+ */
+void softkeys_test::a_finger_lifted_while_the_last_key_is_sent_lets_go() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	phone.column->addWidget(edit);
+	phone.column->addStretch(1);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QCoreApplication::processEvents();
+	hold_without_repeating(*phone.form);
+	const auto key = [&phone](const char *label) {
+		return button_labelled(*phone.form, QString::fromLatin1(label));
+	};
+
+	thumbs on{ phone.window, {} };
+	bool third = false;
+	int nested = 0;
+	connect(edit, &QLineEdit::textEdited, this, [&](const QString &text) {
+		if (text != QLatin1String("a") || nested++) return;
+		if (third) on.press(3, key("d"));
+		else on.lift(2);
+	});
+
+	on.press(1, key("a"));
+	on.press(2, key("s"));
+	QCOMPARE(nested, 1);
+	QCOMPARE(edit->text(), QStringLiteral("as"));
+	QVERIFY(!key("s")->isDown());
+	on.lift(1);
+	QCOMPARE(edit->text(), QStringLiteral("as"));
+
+	third = true;
+	nested = 0;
+	edit->clear();
+	on.press(1, key("a"));
+	on.press(2, key("s"));
+	QCOMPARE(edit->text(), QStringLiteral("as"));
+	on.lift(1);
+	on.lift(2);
+	on.lift(3);
+	QCOMPARE(edit->text(), QStringLiteral("asd"));
+	for (const char *label : { "a", "s", "d" }) QVERIFY(!key(label)->isDown());
 }
 
 /* Hidden, or given to another target, under a finger: it types nothing. */

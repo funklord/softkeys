@@ -212,6 +212,10 @@ bool sk_touch_chords::touch(QTouchEvent *event, bool at_window) {
 			if (found == m_fingers.end()) break;
 			finger_t finger = *found;
 			m_fingers.erase(found);
+			if (finger.waiting) {
+				put_down(finger);
+				send_press(finger);
+			}
 			if (finger.late) {
 				finger.button = button_at(global);
 				if (!is_key(finger.button)) break;
@@ -229,27 +233,50 @@ bool sk_touch_chords::touch(QTouchEvent *event, bool at_window) {
 	return true;
 }
 
+/*
+ * The key pressed before is sent first, and what that does may run an event
+ * loop: a list of completions opens a window, for which Android's Qt waits
+ * with the touches still coming in. So this finger is known of before that, or
+ * its lift found nobody, and its key stayed down and repeated for ever.
+ */
 void sk_touch_chords::press(int id, const QPointF &global, bool at_window) {
-	const int cancels = m_cancels;
-	const bool replaced = m_every_key && let_go_of_keys();
-
-	/* What that key did ran an event loop, and this finger ended in it. */
-	if (cancels != m_cancels) return;
-
-	/* What is on top is what was pressed, and a popup hangs over the keys. */
-	const QWidget *popup = QApplication::activePopupWidget();
-	const bool covered = popup && popup->geometry().contains(global.toPoint());
-	QAbstractButton *button = covered ? nullptr : button_at(global);
-	const finger_t finger = { button, modifier_of(button), global, replaced && !covered && !button,
-	                          at_window };
+	finger_t finger = { nullptr, 0, global, false, at_window, true };
 	m_fingers.insert(id, finger);
-	if (!button) return;
+	const int cancels = m_cancels;
+	const bool replaced = m_every_key && let_go_of_keys(id);
+	const auto found = m_fingers.find(id);
 
+	/* Lifted in there, or sent for the finger that came after it, or cancelled. */
+	if (cancels != m_cancels || found == m_fingers.end() || !found->waiting) return;
+
+	put_down(*found);
+	found->late = replaced && !found->button && !covered(global);
+	if (!found->button) return;
+
+	/* A copy, since the hash may change under what this sets off. */
+	finger = *found;
+	send_press(finger);
+}
+
+/* What is on top is what was pressed, and a popup hangs over the keys. */
+bool sk_touch_chords::covered(const QPointF &global) const {
+	const QWidget *popup = QApplication::activePopupWidget();
+	return popup && popup->geometry().contains(global.toPoint());
+}
+
+void sk_touch_chords::put_down(finger_t &finger) {
+	finger.waiting = false;
+	finger.button = covered(finger.at) ? nullptr : button_at(finger.at);
+	finger.modifier = modifier_of(finger.button);
+}
+
+void sk_touch_chords::send_press(const finger_t &finger) {
+	if (!finger.button) return;
 	if (finger.modifier != 0) {
-		button->setDown(true);
+		finger.button->setDown(true);
 		emit modifier_held(finger.modifier);
 	} else {
-		send_mouse(button, QEvent::MouseButtonPress, global);
+		send_mouse(finger.button, QEvent::MouseButtonPress, finger.at);
 	}
 }
 
@@ -258,11 +285,21 @@ void sk_touch_chords::press(int id, const QPointF &global, bool at_window) {
  * one of them replaced the keys, as the page button does: the new ones have
  * no places yet.
  */
-bool sk_touch_chords::let_go_of_keys() {
+bool sk_touch_chords::let_go_of_keys(int except) {
 	bool replaced = false;
 	for (const int id : m_fingers.keys()) {
-		const auto found = m_fingers.find(id);
-		if (found == m_fingers.end() || !found->button || found->modifier != 0) continue;
+		auto found = m_fingers.find(id);
+		if (id == except || found == m_fingers.end()) continue;
+
+		/* Pressed before `except`, so sent before it; a modifier is held for it. */
+		if (found->waiting) {
+			put_down(*found);
+			const finger_t pressed = *found;
+			send_press(pressed);
+			found = m_fingers.find(id);
+			if (found == m_fingers.end()) continue;
+		}
+		if (!found->button || found->modifier != 0) continue;
 		finger_t finger = *found;
 		found->button = nullptr;
 		replaced = replaced || !qobject_cast<sk_key_cap *>(finger.button);
@@ -273,7 +310,7 @@ bool sk_touch_chords::let_go_of_keys() {
 
 bool sk_touch_chords::pressing() const {
 	for (const finger_t &finger : m_fingers) {
-		if (finger.button && finger.modifier == 0) return true;
+		if (finger.waiting || (finger.button && finger.modifier == 0)) return true;
 	}
 	return false;
 }

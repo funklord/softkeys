@@ -101,12 +101,18 @@ private:
 
 		/* Taken at the window, past a popup, so Qt never gave it a widget. */
 		bool at_window = false;
+
+		/* Its key is not down yet: the one pressed before is being sent. */
+		bool waiting = false;
 	};
 
 	bool touch(QTouchEvent *event, bool at_window);
 	bool touch_past_popup(QTouchEvent *event);
 	void press(int id, const QPointF &global, bool at_window);
-	bool let_go_of_keys();
+	void put_down(finger_t &finger);
+	void send_press(const finger_t &finger);
+	bool let_go_of_keys(int except);
+	bool covered(const QPointF &global) const;
 	bool is_key(const QAbstractButton *button) const;
 	bool past_completions(QMouseEvent *event);
 	QAbstractButton *button_down() const;

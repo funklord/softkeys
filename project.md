@@ -289,9 +289,15 @@ keyboard does not scroll, so it asks for every finger on a key now
 (`sk_touch_chords::take_every_key`). A key is sent when its finger lifts or
 when the next goes down, so letters come in the order they were pressed
 whichever thumb lifts first, and a Shift pressed after a letter is not on it.
-Three things follow from the touches no longer being Qt's:
+Four things follow from the touches no longer being Qt's:
 - with a popup open Qt gives touches to no widget, so a finger on a key is
   then followed at the window, or its key would have stayed down for ever;
+- a finger is known of before the key pressed last is sent, since that may run
+  an event loop: on Android a list of completions opens a window, for which Qt
+  waits with the touches still coming in. The next finger's lift came before
+  its press was recorded and found nobody, and its key repeated for ever
+  ("aplllll", on the API 36 emulator, 2026-12-24; offscreen nothing waits, and
+  the tests of a day before passed);
 - `QGuiApplication::mouseButtons()` is empty with a finger on a key, so
   `sk_form_keyboard` asks `sk_keyboard::key_under_finger()` as well;
 - a keyboard hidden or given another target under a finger lets go of it,
