@@ -1,5 +1,6 @@
 #include "softkeys/keyboard_layout.h"
 
+#include <QCoreApplication>
 #include <QHash>
 
 #include <QLocale>
@@ -2010,6 +2011,11 @@ sk_key_t slot_key(const char *id, int span) {
 	return key;
 }
 
+/* A page's name is said by a screen reader, and listed in settings. */
+struct names {
+	Q_DECLARE_TR_FUNCTIONS(sk_catalog)
+};
+
 /*
  * The letters page ends each row in two or three of a layout's keys beside
  * the letters, and where such a key is a symbol while an accent key is off
@@ -2252,7 +2258,7 @@ sk_group_t full_main_group() {
 	sk_group_t group;
 	group.id = QStringLiteral("full-main");
 	group.button_label = QStringLiteral("123");
-	group.display_name = QStringLiteral("Main block");
+	group.display_name = names::tr("Main block");
 	group.columns = SK_FULL_COLUMNS;
 
 	/*
@@ -2360,7 +2366,7 @@ sk_group_t full_keypad_group() {
 	sk_group_t group;
 	group.id = QStringLiteral("full-keypad");
 	group.button_label = QStringLiteral("abc");
-	group.display_name = QStringLiteral("Navigation and keypad");
+	group.display_name = names::tr("Navigation and keypad");
 	group.columns = SK_FULL_COLUMNS;
 
 	/*
@@ -2457,7 +2463,7 @@ sk_group_t letters_group() {
 	sk_group_t group;
 	group.id = QStringLiteral("letters");
 	group.button_label = QStringLiteral("abc");
-	group.display_name = QStringLiteral("Letters");
+	group.display_name = names::tr("Letters");
 
 	group.rows.append(digit_row());
 	group.digit_row_first = true;
@@ -2496,7 +2502,7 @@ sk_group_t numbers_group() {
 	sk_group_t group;
 	group.id = QStringLiteral("numbers");
 	group.button_label = QStringLiteral("123");
-	group.display_name = QStringLiteral("Numbers and symbols");
+	group.display_name = names::tr("Numbers and symbols");
 
 	/*
 	 * The digits are a PALETTE row and not a layout row, which is why
@@ -2601,7 +2607,7 @@ sk_group_t terminal_group() {
 	sk_group_t group;
 	group.id = QStringLiteral("terminal");
 	group.button_label = QStringLiteral("Fn");
-	group.display_name = QStringLiteral("Terminal and function keys");
+	group.display_name = names::tr("Terminal and function keys");
 
 	group.rows.append(digit_row());
 	group.digit_row_first = true;
@@ -2673,7 +2679,7 @@ sk_group_t editing_group() {
 	sk_group_t group;
 	group.id = QStringLiteral("editing");
 	group.button_label = QStringLiteral("Ed");
-	group.display_name = QStringLiteral("Editing");
+	group.display_name = names::tr("Editing");
 
 	group.rows.append(digit_row());
 	group.digit_row_first = true;
@@ -2829,7 +2835,7 @@ QList<sk_key_t> spread_slots(const char *const *ids, int count, int width) {
 sk_group_t outer_slots_group() {
 	sk_group_t group;
 	group.id = QStringLiteral("outer");
-	group.display_name = QStringLiteral("Layout row");
+	group.display_name = names::tr("Layout row");
 
 	group.rows.append(digit_row());
 	group.digit_row_first = true;

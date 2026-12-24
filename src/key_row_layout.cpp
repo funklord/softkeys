@@ -2,6 +2,7 @@
 
 #include "softkeys/modifiers.h"
 
+#include <QCoreApplication>
 #include <QStringList>
 
 namespace {
@@ -135,6 +136,11 @@ bool parse_chord(const QString &word, sk_key_t *out) {
 	return true;
 }
 
+/* What a chooser of rows shows. */
+struct names {
+	Q_DECLARE_TR_FUNCTIONS(sk_key_row_catalog)
+};
+
 } /* namespace */
 
 QList<sk_key_t> sk_function_keys() {
@@ -159,8 +165,8 @@ sk_key_row_catalog::sk_key_row_catalog() {
 	{
 		sk_key_row_layout_t layout;
 		layout.id = QStringLiteral("default");
-		layout.display_name = QStringLiteral("Default");
-		layout.description = QStringLiteral(
+		layout.display_name = names::tr("Default");
+		layout.description = names::tr(
 		        "Esc, Tab, the modifiers, arrows, and the punctuation a soft "
 		        "keyboard buries.");
 
@@ -192,8 +198,8 @@ sk_key_row_catalog::sk_key_row_catalog() {
 	{
 		sk_key_row_layout_t layout;
 		layout.id = QStringLiteral("network-switch");
-		layout.display_name = QStringLiteral("Network switch");
-		layout.description = QStringLiteral(
+		layout.display_name = names::tr("Network switch");
+		layout.description = names::tr(
 		        "Context help and completion first, for a console CLI: ?, Tab "
 		        "and | rather than Alt and history keys.");
 
@@ -225,7 +231,7 @@ sk_key_row_catalog::sk_key_row_catalog() {
 		sk_key_row_layout_t layout;
 		layout.id = QStringLiteral("tmux");
 		layout.display_name = QStringLiteral("tmux");
-		layout.description = QStringLiteral(
+		layout.description = names::tr(
 		        "The Ctrl-B prefix as one key, plus what usually follows it.");
 
 		layout.keys = {
@@ -252,7 +258,7 @@ sk_key_row_catalog::sk_key_row_catalog() {
 		sk_key_row_layout_t layout;
 		layout.id = QStringLiteral("vi");
 		layout.display_name = QStringLiteral("vi / vim");
-		layout.description = QStringLiteral(
+		layout.description = names::tr(
 		        "Esc first and the command-line punctuation: :, /, and the "
 		        "registers.");
 
@@ -279,8 +285,8 @@ sk_key_row_catalog::sk_key_row_catalog() {
 	{
 		sk_key_row_layout_t layout;
 		layout.id = QStringLiteral("minimal");
-		layout.display_name = QStringLiteral("Minimal");
-		layout.description = QStringLiteral(
+		layout.display_name = names::tr("Minimal");
+		layout.description = names::tr(
 		        "Four keys and the arrows, for a narrow screen.");
 
 		layout.keys = {
@@ -305,8 +311,8 @@ sk_key_row_catalog::sk_key_row_catalog() {
 	{
 		sk_key_row_layout_t layout = m_layouts.first();
 		layout.id = QStringLiteral("custom");
-		layout.display_name = QStringLiteral("Custom");
-		layout.description = QStringLiteral(
+		layout.display_name = names::tr("Custom");
+		layout.description = names::tr(
 		        "Your own row, composed in Settings and stored on this device.");
 		m_layouts.append(layout);
 	}
