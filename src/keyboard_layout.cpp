@@ -2122,6 +2122,27 @@ QList<sk_key_t> common_bottom_row() {
 	return row;
 }
 
+/*
+ * A comma and a full stop beside the space bar, where Alt and Esc are, on
+ * the letters page of a keyboard for writing. A full stop was on the editing
+ * page, and four taps with the way back; a form has little use for Alt and
+ * Esc, and its other pages have them still. Shift gives the exclamation and
+ * the question mark, as on the iPad's keys: `<' and `>', a US board's own,
+ * are no use there. Both left of the space bar, which has the same place on
+ * every page.
+ */
+void put_the_stops_by_the_space_bar(QList<sk_key_t> &row) {
+	for (int i = 0; i < row.size(); ++i) {
+		const bool alt = row.at(i).kind == sk_key_t::MODIFIER && row.at(i).modifier == SK_MOD_ALT;
+		const bool escape = row.at(i).kind == sk_key_t::KEY && row.at(i).value == Qt::Key_Escape;
+		if (!alt && !escape) continue;
+		sk_key_t stop = text_key(alt ? QStringLiteral(",") : QStringLiteral("."),
+		                         alt ? U',' : U'.', row.at(i).span);
+		stop.shifted_value = alt ? '!' : '?';
+		row[i] = stop;
+	}
+}
+
 QList<sk_key_t> literal_row(const char *characters) {
 	QList<sk_key_t> row;
 	for (const char *c = characters; *c; ++c) row.append(literal(*c));
@@ -2953,9 +2974,10 @@ void sk_catalog::rebuild() {
 	m_outer = outer_slots_group();
 	g_swapped_slots = accents_to_the_letters_page();
 	g_adding_accents = true;
-	m_dead_key_letters = letters_group();
+	m_prose_letters = letters_group();
 	g_adding_accents = false;
-	m_dead_key_outer = outer_slots_group();
+	put_the_stops_by_the_space_bar(m_prose_letters.rows.last());
+	m_prose_outer = outer_slots_group();
 	g_swapped_slots.clear();
 	m_groups = compact_groups(g_compact_pages);
 
@@ -3428,13 +3450,13 @@ sk_catalog &sk_catalog::instance() {
 	return catalog;
 }
 
-QList<sk_group_t> sk_catalog::compact_groups(const QStringList &pages, bool dead_keys) const {
+QList<sk_group_t> sk_catalog::compact_groups(const QStringList &pages, bool prose) const {
 	QList<sk_group_t> groups;
 	for (const QString &id : pages) {
 		for (const sk_group_t &group : m_pool) {
 			if (group.id != id) continue;
-			const bool letters = id == m_dead_key_letters.id;
-			groups.append(dead_keys && letters ? m_dead_key_letters : group);
+			const bool letters = id == m_prose_letters.id;
+			groups.append(prose && letters ? m_prose_letters : group);
 		}
 	}
 
@@ -3443,7 +3465,7 @@ QList<sk_group_t> sk_catalog::compact_groups(const QStringList &pages, bool dead
 	 * they leave unreachable, so its label names letters this keyboard
 	 * cannot otherwise type.
 	 */
-	sk_group_t outer = dead_keys ? m_dead_key_outer : m_outer;
+	sk_group_t outer = prose ? m_prose_outer : m_outer;
 	QString adds = letters_this_page_adds(groups, outer);
 
 	/*
@@ -3451,7 +3473,7 @@ QList<sk_group_t> sk_catalog::compact_groups(const QStringList &pages, bool dead
 	 * its acute so. The five that a European language writes with; not a
 	 * page for a ring nobody there puts on anything.
 	 */
-	if (dead_keys && adds.isEmpty()) {
+	if (prose && adds.isEmpty()) {
 		const QString reached = accents_of(groups, 0xf);
 		for (const QChar accent : accents_of({ outer }, 0x1)) {
 			if (QStringLiteral("'`^~\"").contains(accent) && !reached.contains(accent)) {

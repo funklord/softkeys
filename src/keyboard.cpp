@@ -408,10 +408,10 @@ void sk_keyboard::set_system_key_shown(bool shown) {
 
 QList<sk_group_t> sk_keyboard::walked_groups() const {
 	const sk_catalog &catalog = sk_catalog::instance();
-	if (m_style == sk_catalog::STYLE_FULL || (m_pages.isEmpty() && !m_dead_keys)) {
+	if (m_style == sk_catalog::STYLE_FULL || (m_pages.isEmpty() && !m_prose)) {
 		return catalog.all(m_style);
 	}
-	return catalog.compact_groups(m_pages.isEmpty() ? sk_compact_pages() : m_pages, m_dead_keys);
+	return catalog.compact_groups(m_pages.isEmpty() ? sk_compact_pages() : m_pages, m_prose);
 }
 
 bool sk_keyboard::set_pages(const QStringList &ids, QString *why) {
@@ -536,7 +536,7 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 		}
 
 		/* An accent twice is the accent alone, which nobody holds it for. */
-		const bool accent = m_dead_keys && (key.dead & 0x3);
+		const bool accent = m_prose && (key.dead & 0x3);
 		if (!accent) sk_repeat_while_held(button, [this] { return m_target; }, Qt::Key_unknown);
 		connect(button, &QAbstractButton::clicked, this, [this, key] { type(key); });
 		break;
@@ -563,9 +563,9 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 	}
 }
 
-void sk_keyboard::set_dead_keys(bool on) {
-	if (on == m_dead_keys) return;
-	m_dead_keys = on;
+void sk_keyboard::set_prose(bool on) {
+	if (on == m_prose) return;
+	m_prose = on;
 	m_accents.clear();
 	rebuild();
 }
@@ -579,7 +579,7 @@ void sk_keyboard::drop_accent() {
 /* What the key sends now, an accent waiting for a letter left aside. */
 QChar sk_keyboard::char_of(const sk_key_t &key) const {
 	const bool altgr = altgr_armed();
-	if (m_dead_keys && !altgr && m_target
+	if (m_prose && !altgr && m_target
 	            && m_target->modifiers().state(SK_MOD_SHIFT) == sk_modifiers::LOCKED) {
 		const QChar plain = QChar(uint(key.value));
 		if (plain.toUpper() != plain) return plain.toUpper();
@@ -604,7 +604,7 @@ void sk_keyboard::type(const sk_key_t &key) {
 
 	if (chord) {
 		m_accents.clear();
-	} else if (m_dead_keys && sk_key_is_accent(key, shift_on(), altgr_armed())) {
+	} else if (m_prose && sk_key_is_accent(key, shift_on(), altgr_armed())) {
 		if (!m_accents.contains(sent)) {
 			m_accents.append(sent);
 			modifiers.spend();
@@ -1153,14 +1153,14 @@ void sk_keyboard::refresh_letter_labels() {
 		 * sk_key_cap draws it; see there for why it is a paint rather
 		 * than a longer string.
 		 */
-		const bool accent = m_dead_keys && accented.isNull() && sk_key_is_accent(key, shifted, altgr);
+		const bool accent = m_prose && accented.isNull() && sk_key_is_accent(key, shifted, altgr);
 		m_letter_buttons.at(i)->setText(QString(accent ? accent_legend(active) : active));
-		if (m_dead_keys) {
+		if (m_prose) {
 			m_letter_buttons.at(i)->setAccessibleName(accent ? accent_name(active) : QString());
 		}
 
 		QChar hint = altgr ? QChar() : QChar(uint(key.altgr_value));
-		if (m_dead_keys && (key.dead & 0x4)) hint = accent_legend(hint);
+		if (m_prose && (key.dead & 0x4)) hint = accent_legend(hint);
 		m_letter_buttons.at(i)->set_hint(hint.isNull() || !m_accents.isEmpty() ? QString() : QString(hint));
 	}
 }

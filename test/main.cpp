@@ -193,6 +193,7 @@ private slots:
 	void a_form_types_every_letter_of_its_language();
 	void an_accent_waits_for_its_letter();
 	void a_terminals_quotes_are_typed_at_once();
+	void a_form_has_its_comma_and_full_stop_with_the_letters();
 	void a_page_that_goes_away_leaves_the_letters();
 	void a_form_keyboard_leaves_with_a_menu_button();
 	void a_field_made_editable_gets_the_keyboard();
@@ -1424,6 +1425,43 @@ void softkeys_test::a_terminals_quotes_are_typed_at_once() {
 	quote->click();
 	QCOMPARE(target.texts.size(), 1);
 	QCOMPARE(target.texts.first().first, QStringLiteral("'"));
+}
+
+void softkeys_test::a_form_has_its_comma_and_full_stop_with_the_letters() {
+	choice_restored restore;
+	layout_restored layout;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	phone.column->addWidget(edit);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	const auto tap = [&phone](const QString &label) {
+		QAbstractButton *key = button_labelled(*phone.form, label);
+		if (key) key->click();
+		return key != nullptr;
+	};
+
+	for (const char *id : { "us-intl", "fr", "gr", "ru" }) {
+		QVERIFY(sk_set_keyboard_layout(QString::fromLatin1(id)));
+		sk_set_latin_mode(false);
+		phone.form->findChild<sk_keyboard *>()->follow_catalog();
+		edit->clear();
+		QVERIFY2(tap(QStringLiteral(",")) && tap(QStringLiteral(".")), id);
+		QVERIFY(tap(QStringLiteral("Shift")));
+		QVERIFY2(tap(QStringLiteral("?")), id);
+		QVERIFY(tap(QStringLiteral("Shift")));
+		QVERIFY2(tap(QStringLiteral("!")), id);
+		QCOMPARE(edit->text(), QStringLiteral(",.?!"));
+	}
+
+	/* A terminal keeps its Esc, and a form has one a page away. */
+	QVERIFY(!button_labelled(*phone.form, QStringLiteral("Esc")));
+	phone.form->findChild<sk_keyboard *>()->show_page(QStringLiteral("editing"));
+	QVERIFY(button_labelled(*phone.form, QStringLiteral("Esc")));
+	for (const sk_group_t &group : sk_catalog::instance().all(sk_catalog::STYLE_COMPACT)) {
+		QCOMPARE(group.rows.last().at(2).value, int(Qt::Key_Escape));
+	}
 }
 
 void softkeys_test::a_page_that_goes_away_leaves_the_letters() {

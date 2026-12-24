@@ -144,7 +144,12 @@ public:
 	QStringList pages() const { return m_pages; }
 
 	/*
-	 * Whether the layout's accent keys work as on its own board: pressed,
+	 * Whether a language is written with this keyboard, and not commands.
+	 *
+	 * The compact letters page has a comma and a full stop, in the places
+	 * of Alt and Esc, with the exclamation and question marks on Shift.
+	 *
+	 * And the layout's accent keys work as on its own board: pressed,
 	 * one waits for the letter and goes on it, and the keys show what each
 	 * would type; with the space bar, or twice, it is typed alone. Shift
 	 * locked then also gives the capital of a letter whose Shift is another
@@ -153,7 +158,7 @@ public:
 	 * False at the start, as a terminal wants it: a quote or a tilde is
 	 * typed at once there (softkeys' project.md sec 6, "Accents").
 	 */
-	void set_dead_keys(bool on);
+	void set_prose(bool on);
 
 	/* Forgets an accent waiting for its letter: that was for another field. */
 	void drop_accent();
@@ -277,7 +282,7 @@ private:
 	sk_side_button *m_script_button;
 	QAbstractButton *m_system_button;
 	QStringList m_pages;
-	bool m_dead_keys = false;
+	bool m_prose = false;
 	QString m_accents;   /* pressed, and waiting for their letter */
 
 	int m_group;

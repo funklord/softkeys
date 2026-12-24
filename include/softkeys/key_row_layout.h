@@ -105,7 +105,7 @@ struct sk_key_t {
 	/*
 	 * Which of the four levels are a dead key on the layout's own board,
 	 * bit n for level n: what this key sends there is an accent, which a
-	 * keyboard with dead keys (sk_keyboard::set_dead_keys) puts on the
+	 * keyboard for writing (sk_keyboard::set_prose) puts on the
 	 * next letter and any other types as it is.
 	 */
 	quint8 dead = 0;

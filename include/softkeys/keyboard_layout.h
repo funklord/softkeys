@@ -376,11 +376,12 @@ public:
 	 * fourth page where the layout needs one. The ids are not checked
 	 * here; sk_compact_pages_valid says whether a list is one to accept.
 	 *
-	 * With `dead_keys` they are those of a keyboard that composes: an
+	 * With `prose` they are those of sk_keyboard::set_prose: the letters
+	 * page has a comma and a full stop, an
 	 * accent key the letters page has no place for takes that of a symbol
 	 * there, and a layout with one still out of reach gets the fourth page.
 	 */
-	QList<sk_group_t> compact_groups(const QStringList &pages, bool dead_keys = false) const;
+	QList<sk_group_t> compact_groups(const QStringList &pages, bool prose = false) const;
 
 private:
 	QList<sk_group_t> m_groups;
@@ -391,8 +392,8 @@ private:
 	sk_group_t m_outer;
 
 	/* The two of them that differ on a keyboard with dead keys. */
-	sk_group_t m_dead_key_letters;
-	sk_group_t m_dead_key_outer;
+	sk_group_t m_prose_letters;
+	sk_group_t m_prose_outer;
 	int m_revision = 0;
 };
 

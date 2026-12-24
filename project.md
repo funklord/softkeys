@@ -316,7 +316,7 @@ its own language: the tables hold each dead key as the character it stands
 for alone, so the acute and then a gave `'a`, and there was no a-acute on
 any page. BeerSSH had left composing for later as fidelity (its sec 6.2),
 which is right for a shell and wrong for a form. So it is the keyboard's
-choice, `sk_keyboard::set_dead_keys`: a form's composes, and a terminal's
+choice, `sk_keyboard::set_prose`: a form's composes, and a terminal's
 types a quote or a tilde at once, as the holder decided for it.
 - An accent waits, and the keys show what each would type. With the space bar
   or twice it is typed alone; before a letter that has no such form both are,
@@ -335,6 +335,14 @@ types a quote or a tilde at once, as the holder decided for it.
 `a_form_types_every_letter_of_its_language` holds eighteen languages to their
 alphabets, on both keyboards. Not reachable: the Swiss capital C-cedilla on
 the full keyboard.
+
+**A form's letters page has a comma and a full stop (2026-12-24)**, where
+the default page has Alt and Esc, with ! and ? on their Shift as on the iPad's
+keys. They were on the editing page: four taps for each, the way back
+included, which nobody would write a note with. The editing and numbers pages
+keep Alt and Esc, and the space bar does not move between pages. It goes with
+the accents, `sk_keyboard::set_prose` (`set_dead_keys` for the one day before,
+when no application had it yet); a terminal's page is as it was.
 
 **Ctrl is about the key, not its letter (2026-12-23).** With Ctrl on, a Greek
 or Cyrillic key is the Latin one in its place, so undo is where it is on a
