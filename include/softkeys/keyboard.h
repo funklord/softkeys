@@ -215,7 +215,7 @@ private:
 	bool shift_on() const;
 	QChar char_of(const sk_key_t &key) const;
 	void type(const sk_key_t &key);
-	bool key_took_accent(int qt_key);
+	void send_key(int qt_key, quint8 modifiers);
 
 	/* The groups the side button walks: this keyboard's pages, or the default. */
 	QList<sk_group_t> walked_groups() const;

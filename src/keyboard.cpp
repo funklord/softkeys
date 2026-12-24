@@ -493,7 +493,7 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 		const int code = key.value;
 		sk_repeat_while_held(button, [this] { return m_target; }, code);
 		connect(button, &QAbstractButton::clicked, this, [this, code] {
-			if (m_target && !key_took_accent(code)) m_target->key(code, SK_MOD_NONE);
+			send_key(code, SK_MOD_NONE);
 		});
 		break;
 	}
@@ -546,7 +546,7 @@ void sk_keyboard::add_key(const sk_key_t &key, QGridLayout *grid, int row,
 		const quint8 modifier = key.modifier;
 		sk_repeat_while_held(button, [this] { return m_target; }, code);
 		connect(button, &QAbstractButton::clicked, this, [this, code, modifier] {
-			if (m_target && !key_took_accent(code)) m_target->key(code, modifier);
+			send_key(code, modifier);
 		});
 		break;
 	}
@@ -583,7 +583,9 @@ QChar sk_keyboard::char_of(const sk_key_t &key) const {
 	if (m_prose && !altgr && m_target
 	            && m_target->modifiers().state(SK_MOD_SHIFT) == sk_modifiers::LOCKED) {
 		const QChar plain = QChar(uint(key.value));
-		if (plain.toUpper() != plain) return plain.toUpper();
+		/* Turkish has a dotted capital of its own, on Shift, for its i. */
+		const bool dotted = key.shifted_value == 0x0130;
+		if (plain.toUpper() != plain && !dotted) return plain.toUpper();
 	}
 	return sk_keyboard_char(key, shift_on(), altgr);
 }
@@ -629,9 +631,11 @@ void sk_keyboard::type(const sk_key_t &key) {
 
 	/*
 	 * Ctrl is about the key and not its letter: Ctrl and the key of Z is
-	 * undo on a Russian board too, and no widget binds Ctrl to a Ya.
+	 * undo on a Russian board too, and no widget binds Ctrl to a Ya. Greek
+	 * has a semicolon in the place of Q, so a symbol gives way as well.
 	 */
-	if (ctrl && sent.unicode() >= 0x0370 && key.latin_value != 0) {
+	const bool latin = sent.isLetter() && sent.unicode() < 0x0370;
+	if (ctrl && !latin && key.latin_value != 0 && !sk_layout_has_latin()) {
 		sent = QChar(uint(key.latin_value));
 		if (shift_on()) sent = sent.toUpper();
 	}
@@ -651,13 +655,21 @@ void sk_keyboard::type(const sk_key_t &key) {
  * An accent waiting when a key that is no letter is pressed. Backspace and
  * Escape take it back and do nothing else; before any other it is typed.
  */
-bool sk_keyboard::key_took_accent(int qt_key) {
-	if (m_accents.isEmpty()) return false;
-	const QString accents = m_accents;
-	drop_accent();
-	if (qt_key == Qt::Key_Backspace || qt_key == Qt::Key_Escape) return true;
-	m_target->text(accents);
-	return false;
+void sk_keyboard::send_key(int qt_key, quint8 modifiers) {
+	if (!m_target) return;
+	if (!m_accents.isEmpty()) {
+		const QString accents = m_accents;
+		drop_accent();
+		if (qt_key == Qt::Key_Backspace || qt_key == Qt::Key_Escape) return;
+
+		/* An armed Shift is for the key, and the accent would spend it. */
+		const quint8 armed = m_target->modifiers().effective();
+		if (!((armed | modifiers) & (SK_MOD_CTRL | SK_MOD_ALT))) {
+			m_target->text(accents);
+			modifiers = quint8(modifiers | (armed & SK_MOD_SHIFT));
+		}
+	}
+	m_target->key(qt_key, modifiers);
 }
 
 void sk_keyboard::follow_catalog() {
@@ -1042,7 +1054,7 @@ void sk_keyboard::hideEvent(QHideEvent *event) {
 
 	/* A key under a finger would go on repeating where nobody sees it. */
 	m_touch->cancel();
-	m_accents.clear();
+	drop_accent();
 	update_halves();
 }
 

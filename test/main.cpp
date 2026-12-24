@@ -192,6 +192,8 @@ private slots:
 	void a_dialog_opened_by_enter_types_with_its_own_keyboard();
 	void a_tap_beside_the_keyboard_counts_with_a_thumb_on_a_key();
 	void a_field_let_go_of_among_keys_does_not_keep_the_keyboard();
+	void a_waiting_accent_leaves_shift_to_the_key();
+	void the_letters_stay_true_to_the_keys_in_every_language();
 	void a_key_let_go_of_under_one_finger_stays_let_go();
 	void a_finger_that_drifts_off_a_keys_edge_still_types();
 	void a_cell_being_edited_stays_in_view();
@@ -1390,6 +1392,67 @@ void softkeys_test::a_field_let_go_of_among_keys_does_not_keep_the_keyboard() {
 	QCOMPARE(second->text(), QStringLiteral("as"));
 	sk_form_keyboard::set_in_use(false);
 	QTRY_VERIFY(!phone.form->isVisible());
+}
+
+/* The accent spent it, so Tab went forward and an arrow selected nothing. */
+void softkeys_test::a_waiting_accent_leaves_shift_to_the_key() {
+	layout_restored layout;
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("es")));
+	QLineEdit edit;
+	QVERIFY(focus_on(edit));
+	sk_focus_target target;
+	sk_keyboard keyboard(&target);
+	keyboard.set_prose(true);
+	QVERIFY(keyboard.set_pages({ QStringLiteral("letters"), QStringLiteral("editing") }));
+	keyboard.show();
+	const QString acute(QChar(0x00b4));
+	QAbstractButton *accent = button_labelled(keyboard, acute);
+	QVERIFY(accent);
+
+	accent->click();
+	target.modifiers().cycle(SK_MOD_SHIFT);
+	QVERIFY(keyboard.show_page(QStringLiteral("editing")));
+	QAbstractButton *left = button_labelled(keyboard, QString(QChar(0x2190)));
+	QVERIFY(left);
+	left->click();
+	QCOMPARE(edit.text(), QStringLiteral("'"));
+	QCOMPARE(edit.selectedText(), edit.text());
+
+	/* Hidden with one waiting, the keys are themselves again. */
+	QVERIFY(keyboard.show_page(QStringLiteral("letters")));
+	button_labelled(keyboard, acute)->click();
+	QVERIFY(!button_labelled(keyboard, QStringLiteral("e")));
+	keyboard.hide();
+	keyboard.show();
+	QVERIFY(button_labelled(keyboard, QStringLiteral("e")));
+}
+
+void softkeys_test::the_letters_stay_true_to_the_keys_in_every_language() {
+	layout_restored layout;
+	recording_target target;
+	sk_keyboard keyboard(&target);
+	keyboard.set_prose(true);
+
+	/* Shift locked is Shift: a Turkish i has its dot in a capital too. */
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("tr")));
+	keyboard.follow_catalog();
+	target.modifiers().cycle(SK_MOD_SHIFT);
+	target.modifiers().cycle(SK_MOD_SHIFT);
+	QVERIFY(button_labelled(keyboard, QString(QChar(0x0130))));
+	QVERIFY(button_labelled(keyboard, QStringLiteral("I")));
+	target.modifiers().cycle(SK_MOD_SHIFT);
+
+	/* Ctrl+Q is the key Q is on, where Greek has a semicolon. */
+	QVERIFY(sk_set_keyboard_layout(QStringLiteral("gr")));
+	sk_set_latin_mode(false);
+	keyboard.follow_catalog();
+	target.modifiers().cycle(SK_MOD_CTRL);
+	QAbstractButton *semicolon = button_labelled(keyboard, QStringLiteral(";"));
+	QVERIFY(semicolon);
+	target.texts.clear();
+	semicolon->click();
+	QCOMPARE(target.texts.size(), 1);
+	QCOMPARE(target.texts.first().first, QStringLiteral("q"));
 }
 
 /* Hidden, or given to another target, under a finger: it types nothing. */
