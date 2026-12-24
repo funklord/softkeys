@@ -177,6 +177,7 @@ private slots:
 	void a_form_keyboard_serves_every_kind_of_field();
 	void a_button_pressed_under_the_form_keyboard_is_clicked();
 	void a_field_touched_keeps_the_focus_as_the_keyboard_comes();
+	void the_keys_give_way_to_a_row_that_comes_later();
 	void a_field_the_form_keyboard_covered_is_scrolled_back();
 	void the_system_keyboard_stays_down_only_where_softkeys_is();
 	void a_form_keyboard_leaves_room_on_a_phone_on_its_side();
@@ -742,6 +743,41 @@ void softkeys_test::a_button_pressed_under_the_form_keyboard_is_clicked() {
 	QVERIFY(!phone.form->isVisible());
 	QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, field);
 	QTRY_VERIFY(phone.form->isVisible());
+}
+
+/* A reply bar, say: on a phone the window has nowhere to grow. */
+void softkeys_test::the_keys_give_way_to_a_row_that_comes_later() {
+	choice_restored restore;
+	for (const bool full : { true, false }) {
+		form_window phone(QSize(800, 400));
+		QLabel *rest = new QLabel(QStringLiteral("the rest"));
+		QLabel *late = new QLabel(QStringLiteral("Replying"));
+		QLineEdit *line = new QLineEdit;
+		phone.column->addWidget(rest);
+		phone.column->addWidget(late);
+		phone.column->addWidget(line);
+		late->setMinimumHeight(48);
+		late->hide();
+		if (full) phone.window.setWindowState(Qt::WindowMaximized);
+		QVERIFY(phone.show());
+		const int height = phone.window.height();
+		rest->setMinimumHeight(height * 2 / 5 - line->sizeHint().height());
+		sk_form_keyboard::set_in_use(true);
+		line->setFocus();
+		QTRY_VERIFY(phone.form->isVisible());
+		QCoreApplication::processEvents();
+		if (full) QCOMPARE(phone.window.height(), height);
+
+		late->show();
+		QTest::qWait(50);
+		QVERIFY(phone.form->geometry().bottom() < phone.window.height());
+		if (full) QCOMPARE(phone.window.height(), height);
+
+		/* And it may grow as before once the keyboard has gone. */
+		phone.form->dismiss();
+		QTRY_VERIFY(!phone.form->isVisible());
+		QCOMPARE(phone.window.layout()->sizeConstraint(), QLayout::SetDefaultConstraint);
+	}
 }
 
 /*

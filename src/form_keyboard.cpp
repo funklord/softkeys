@@ -7,6 +7,7 @@
 #include <QLocale>
 #include <QLoggingCategory>
 #include <QPlainTextEdit>
+#include <QScreen>
 #include <QScrollArea>
 #include <QTextEdit>
 #include <QTimer>
@@ -235,8 +236,33 @@ void sk_form_keyboard::refresh() {
 	qCDebug(form_log, "%s softkeys in the window \"%s\"", wanted ? "showing" : "hiding",
 	        qPrintable(m_window ? m_window->objectName() : QString()));
 	if (wanted) fit();
+	hold_window(wanted);
 	setVisible(wanted);
 	if (wanted) QTimer::singleShot(0, this, [this] { reveal_field(); });
+}
+
+/*
+ * A layout makes its window as tall as the widgets need, at once, when one more
+ * of them shows. Where the window fills the screen that puts the last row off
+ * the edge, so there the keys give way instead, in fit(). Any other window may
+ * grow, and a small dialog has to, or there is no room for the keys at all.
+ */
+void sk_form_keyboard::hold_window(bool hold) {
+	QLayout *layout = m_window && m_window->isWindow() ? m_window->layout() : nullptr;
+	if (!layout) return;
+
+	const bool full = m_window->isMaximized() || m_window->isFullScreen()
+	                  || m_window->height() >= m_window->screen()->availableGeometry().height();
+	hold = hold && full;
+	if (hold && !m_holding && layout->sizeConstraint() == QLayout::SetDefaultConstraint) {
+		qCDebug(form_log, "keeping the window at %d x %d, which is the screen",
+		        m_window->width(), m_window->height());
+		layout->setSizeConstraint(QLayout::SetNoConstraint);
+		m_holding = true;
+	} else if (!hold && m_holding) {
+		layout->setSizeConstraint(QLayout::SetDefaultConstraint);
+		m_holding = false;
+	}
 }
 
 void sk_form_keyboard::watch(QPointer<QWidget> &watched, QWidget *widget) {
@@ -280,7 +306,10 @@ bool sk_form_keyboard::eventFilter(QObject *watched, QEvent *event) {
 	                                       || type == QEvent::MouseButtonRelease))) {
 		QTimer::singleShot(0, this, [this] { refresh(); });
 	}
+	/* What the form shows while the keyboard is up needs its room too. */
+	if (watched == m_window && event->type() == QEvent::LayoutRequest && !isHidden()) fit();
 	if (watched == m_window && event->type() == QEvent::Resize && !isHidden()) {
+		hold_window(true);
 		fit();
 		QTimer::singleShot(0, this, [this] { reveal_field(); });
 	}

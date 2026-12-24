@@ -43,7 +43,7 @@ public:
 	void set_lit(bool lit);
 	bool lit() const { return m_lit; }
 
-signals:
+Q_SIGNALS:
 	/* The finger came down; a drag follows. */
 	void pressed();
 

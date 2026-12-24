@@ -174,7 +174,7 @@ public:
 	/* The smallest a key gets by dragging, in dp. */
 	static constexpr int SMALLEST_KEY_DP = 28;
 
-signals:
+Q_SIGNALS:
 	/*
 	 * A resize bar was let go: `size_dp` is a split half's width for
 	 * STYLE_SPLIT, and the keys' height for the others. The window keeps

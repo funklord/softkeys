@@ -99,7 +99,7 @@ public:
 	 */
 	void spend();
 
-signals:
+Q_SIGNALS:
 	void armed_changed(quint8 modifiers);
 	void locked_changed(quint8 modifiers);
 	void held_changed(quint8 modifiers);

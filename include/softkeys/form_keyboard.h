@@ -79,7 +79,7 @@ public:
 	sk_keyboard *keyboard() const { return m_keyboard; }
 	sk_keyboard_switch *switch_button() const;
 
-signals:
+Q_SIGNALS:
 	/* From every sk_form_keyboard there is, so any one will do. */
 	void in_use_changed(bool in_use);
 	void height_chosen(int height_dp);
@@ -96,6 +96,7 @@ private:
 	void wait_for_release();
 	void watch(QPointer<QWidget> &watched, QWidget *widget);
 	void fit();
+	void hold_window(bool hold);
 	void choose_page(QWidget *field);
 	void reveal_field();
 	static void refresh_system_keyboard();
@@ -108,6 +109,9 @@ private:
 	int m_chosen_height = 0;
 	bool m_numeric = false;
 	bool m_waiting = false;
+
+	/* The window's layout is kept from growing it. */
+	bool m_holding = false;
 
 	/* The widget with the focus, which may become a field, and what is over it. */
 	QPointer<QWidget> m_focus;

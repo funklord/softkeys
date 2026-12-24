@@ -78,7 +78,7 @@ public:
 	 */
 	void set_past_completions(bool on);
 
-signals:
+Q_SIGNALS:
 	void modifier_held(quint8 modifier);
 
 	/*

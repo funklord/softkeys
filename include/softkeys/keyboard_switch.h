@@ -47,7 +47,7 @@ public:
 	/* Show or hide, and place, from the state now; signals call it too. */
 	void refresh();
 
-signals:
+Q_SIGNALS:
 	void switch_requested();
 
 protected:

@@ -131,7 +131,12 @@ key on this one switches back.
      height and never be clicked. A finger is asked about as well as the mouse
      (2026-12-24): Qt moves the focus at the touch and makes the mouse press
      after it, which went to what had slid under the finger, so a tap on one
-     field ended in the next (on the emulator; every test had used a mouse). BeerSSH's prompt avoided it by giving its
+     field ended in the next (on the emulator; every test had used a mouse).
+   - A window that fills the screen is kept from growing while the keyboard is up
+     (`hold_window`): a reply bar shown then made fuzznet's conversation page
+     taller than the phone, with the last keys off the edge (rehearsal,
+     2026-12-24). The keys give way instead. Any other window still grows, as a
+     small dialog on a desktop has to. BeerSSH's prompt avoided it by giving its
      buttons no focus, which every application would have had to know;
    - an open combo box list or context menu is not a field left;
    - the field, and the line being typed on, are scrolled back into view;
