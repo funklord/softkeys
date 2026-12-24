@@ -379,6 +379,8 @@ void sk_key_row::refresh_modifier_buttons() {
 		 * states share it, which is the whole difficulty.
 		 */
 		button->setProperty("sk_modifier_state", int(state));
+		/* Checked is all a screen reader has otherwise, armed or locked. */
+		button->setAccessibleDescription(state == sk_modifiers::LOCKED ? tr("Locked") : QString());
 		button->update();
 
 		QFont font = button->font();

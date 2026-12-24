@@ -1852,6 +1852,22 @@ void softkeys_test::a_screen_reader_is_told_what_a_glyph_does() {
 	}
 	QCOMPARE(said(button_labelled(keyboard, QStringLiteral("\u00ab"))), QStringLiteral("Word back"));
 	QCOMPARE(said(button_labelled(keyboard, QStringLiteral("Hom"))), QStringLiteral("Home"));
+
+	/* Whether one capital comes or every letter is one. */
+	QVERIFY(keyboard.show_page(QStringLiteral("letters")));
+	QAbstractButton *shift = button_labelled(keyboard, QStringLiteral("Shift"));
+	QVERIFY(shift);
+	const auto more = [shift] {
+		QAccessibleInterface *about = QAccessible::queryAccessibleInterface(shift);
+		return about ? about->text(QAccessible::Description) : QString();
+	};
+	shift->click();
+	const QString armed = more();
+	shift->click();
+	QCOMPARE(more(), QStringLiteral("Locked"));
+	QVERIFY(armed != more());
+	shift->click();
+	QVERIFY(more() != QStringLiteral("Locked"));
 }
 
 void softkeys_test::the_system_key_takes_the_settings_keys_place() {
