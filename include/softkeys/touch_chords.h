@@ -8,6 +8,7 @@
 #include <QPointer>
 
 class QAbstractButton;
+class QEvent;
 class QMouseEvent;
 class QTouchEvent;
 class QWidget;
@@ -99,7 +100,7 @@ private:
 		/* Down on keys that were just replaced: its key is found at the lift. */
 		bool late = false;
 
-		/* Taken at the window, past a popup, so Qt never gave it a widget. */
+		/* Followed at the window, Qt having no widget for it or the wrong one. */
 		bool at_window = false;
 
 		/* Its key is not down yet: the one pressed before is being sent. */
@@ -128,6 +129,16 @@ private:
 	int m_cancels = 0;
 	QPointer<QAbstractButton> m_past_completions;
 };
+
+/*
+ * Whether a finger is on the screen. Qt moves the focus at the touch, before
+ * it has made the mouse press of it, so QGuiApplication::mouseButtons() says
+ * that nothing is down just when it is asked. Heard at the windows, where the
+ * touch comes before anything is done about it, by each event filter that is
+ * there: one that takes the event keeps it from the others.
+ */
+void sk_follow_fingers(const QEvent *event);
+bool sk_finger_down();
 
 /*
  * Whether this popup is the list of completions of the field being typed

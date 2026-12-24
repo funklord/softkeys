@@ -16,6 +16,7 @@
 #include "softkeys/keyboard_switch.h"
 #include "softkeys/metrics.h"
 #include "softkeys/resize_grip.h"
+#include "softkeys/touch_chords.h"
 
 namespace {
 
@@ -28,32 +29,19 @@ QList<sk_form_keyboard *> g_forms;
 /* What the application had before the first form keyboard, given back after the last. */
 bool g_auto_sip_before = true;
 
-/*
- * Whether a finger is on the screen. Qt moves the focus at the touch, before
- * it has made the mouse press of it, so QGuiApplication::mouseButtons() says
- * that nothing is down just when it is asked. Heard at the windows, where the
- * touch comes before anything is done about it.
- */
+/* Hears of every finger there is, on whatever widget (sk_follow_fingers). */
 class touch_watch : public QObject {
 public:
-	touch_watch() { qApp->installEventFilter(this); }
-	bool down = false;
+	touch_watch() {
+		/* A lift that came with nobody here was not heard of. */
+		const QEvent none(QEvent::TouchCancel);
+		sk_follow_fingers(&none);
+		qApp->installEventFilter(this);
+	}
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override {
-		if (!watched->isWindowType() && watched != qApp) return false;
-		switch (event->type()) {
-		case QEvent::TouchBegin:
-			down = true;
-			break;
-		case QEvent::TouchEnd:
-		case QEvent::TouchCancel:
-		case QEvent::ApplicationStateChange:
-			down = false;
-			break;
-		default:
-			break;
-		}
+		if (watched->isWindowType() || watched == qApp) sk_follow_fingers(event);
 		return false;
 	}
 };
@@ -238,7 +226,7 @@ void sk_form_keyboard::refresh() {
 	 * out from under the finger and is never clicked, or the field does and
 	 * what took its place is.
 	 */
-	if (QGuiApplication::mouseButtons() != Qt::NoButton || g_touch->down
+	if (QGuiApplication::mouseButtons() != Qt::NoButton || sk_finger_down()
 	            || m_keyboard->key_under_finger()) {
 		wait_for_release();
 		return;

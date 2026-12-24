@@ -18,6 +18,7 @@
 #include <QSignalSpy>
 #include <QSpinBox>
 #include <QTableWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QtTest>
 
@@ -187,6 +188,7 @@ private slots:
 	void two_thumbs_type_past_a_list_of_completions();
 	void a_touch_taken_away_lets_go_past_a_list_too();
 	void a_finger_lifted_while_the_last_key_is_sent_lets_go();
+	void a_dialog_opened_by_enter_types_with_its_own_keyboard();
 	void a_key_let_go_of_under_one_finger_stays_let_go();
 	void a_finger_that_drifts_off_a_keys_edge_still_types();
 	void a_cell_being_edited_stays_in_view();
@@ -1196,6 +1198,84 @@ void softkeys_test::a_finger_lifted_while_the_last_key_is_sent_lets_go() {
 	for (const char *label : { "a", "s", "d" }) QVERIFY(!key(label)->isDown());
 }
 
+/*
+ * The dialog runs inside the Enter that opened it, whose touch Qt has not
+ * finished with: the next finger of that number was let go of in the window
+ * behind, and its key stayed down.
+ */
+void softkeys_test::a_dialog_opened_by_enter_types_with_its_own_keyboard() {
+	choice_restored restore;
+	form_window phone;
+	QLineEdit *edit = new QLineEdit;
+	phone.column->addWidget(edit);
+	phone.column->addStretch(1);
+	QVERIFY(phone.show());
+	sk_form_keyboard::set_in_use(true);
+	edit->setFocus();
+	QVERIFY(phone.form->isVisible());
+	QCoreApplication::processEvents();
+	hold_without_repeating(*phone.form);
+
+	bool next_finger = false;
+	bool ready = false;
+	QString typed;
+	QStringList left_down;
+	thumbs behind{ phone.window, {} };
+	connect(edit, &QLineEdit::returnPressed, this, [&] {
+		QDialog dialog(&phone.window);
+		QVBoxLayout *column = new QVBoxLayout(&dialog);
+		QLineEdit *name = new QLineEdit;
+		column->addWidget(name);
+		column->addStretch(1);
+		sk_form_keyboard *form = new sk_form_keyboard(&dialog);
+		column->addWidget(form);
+		dialog.resize(400, 700);
+		name->setFocus();
+
+		QTimer::singleShot(0, &dialog, [&] {
+			ready = QTest::qWaitForWindowActive(&dialog);
+			if (next_finger) {
+				behind.lift(2);
+				behind.lift(1);
+			}
+			ready = ready && QTest::qWaitFor([form] { return form->isVisible(); });
+			hold_without_repeating(*form);
+			thumbs on{ dialog, {} };
+			for (const char *letter : { "x", "y", "x" }) {
+				on.press(1, button_labelled(*form, QString::fromLatin1(letter)));
+				on.lift(1);
+			}
+			for (const QAbstractButton *key : form->findChildren<QAbstractButton *>()) {
+				if (key->isDown()) left_down.append(key->text());
+			}
+			typed = name->text();
+			dialog.accept();
+		});
+		dialog.exec();
+	});
+
+	behind.press(1, button_labelled(*phone.form, QStringLiteral("Enter")));
+	behind.lift(1);
+	QVERIFY(ready);
+	QCOMPARE(typed, QStringLiteral("xyx"));
+	QCOMPARE(left_down, QStringList());
+
+	/* Enter sent because the next finger came down; both lift in there. */
+	next_finger = true;
+	ready = false;
+	phone.window.activateWindow();
+	edit->setFocus();
+	QVERIFY(QTest::qWaitForWindowActive(&phone.window));
+	QTRY_VERIFY(phone.form->isVisible());
+	QCoreApplication::processEvents();
+	behind.press(1, button_labelled(*phone.form, QStringLiteral("Enter")));
+	behind.press(2, button_labelled(*phone.form, QStringLiteral("a")));
+	QVERIFY(ready);
+	QVERIFY2(typed.endsWith(QLatin1String("xyx")), qPrintable(typed));
+	QCOMPARE(left_down, QStringList());
+	QVERIFY(!button_labelled(*phone.form, QStringLiteral("a"))->isDown());
+}
+
 /* Hidden, or given to another target, under a finger: it types nothing. */
 void softkeys_test::a_key_let_go_of_under_one_finger_stays_let_go() {
 	recording_target first;
@@ -1524,7 +1604,9 @@ void softkeys_test::a_form_keyboard_leaves_with_a_menu_button() {
 	edit->setFocus();
 	QVERIFY(phone.form->isVisible());
 
-	QTimer::singleShot(200, &menu, [&] { menu.close(); });
+	connect(&menu, &QMenu::aboutToShow, &menu, [&menu] {
+		QTimer::singleShot(100, &menu, [&menu] { menu.close(); });
+	});
 	QTest::mousePress(more, Qt::LeftButton);
 	more->setFocus();
 	QTRY_VERIFY(!menu.isVisible());

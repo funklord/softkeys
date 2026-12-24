@@ -12,6 +12,14 @@
 namespace {
 
 /*
+ * How many keys are being sent, one inside the other, on any board: Enter may
+ * open a dialog, which has a keyboard of its own and types within that Enter.
+ */
+int g_sending = 0;
+
+bool g_finger_down = false;
+
+/*
  * One mouse event straight to the button, not through the window: each
  * finger has its own button, and the window's single mouse grab would
  * hand the second finger's press to the first one's button.
@@ -21,7 +29,9 @@ void send_mouse(QAbstractButton *button, QEvent::Type type, const QPointF &globa
 	const Qt::MouseButton changed = type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton;
 	const Qt::MouseButtons down = type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton;
 	QMouseEvent event(type, local, global, changed, down, Qt::NoModifier);
+	++g_sending;
 	QCoreApplication::sendEvent(button, &event);
+	--g_sending;
 }
 
 } /* namespace */
@@ -35,6 +45,25 @@ void sk_touch_chords::watch(QWidget *board) {
 	board->setAttribute(Qt::WA_AcceptTouchEvents);
 	board->installEventFilter(this);
 	m_boards.append(board);
+}
+
+void sk_follow_fingers(const QEvent *event) {
+	switch (event->type()) {
+	case QEvent::TouchBegin:
+		g_finger_down = true;
+		break;
+	case QEvent::TouchEnd:
+	case QEvent::TouchCancel:
+	case QEvent::ApplicationStateChange:
+		g_finger_down = false;
+		break;
+	default:
+		break;
+	}
+}
+
+bool sk_finger_down() {
+	return g_finger_down;
 }
 
 bool sk_is_completion_list(const QWidget *popup) {
@@ -115,6 +144,7 @@ bool sk_touch_chords::eventFilter(QObject *watched, QEvent *event) {
 		case QEvent::TouchUpdate:
 		case QEvent::TouchEnd:
 		case QEvent::TouchCancel:
+			sk_follow_fingers(event);
 			return touch_past_popup(static_cast<QTouchEvent *>(event));
 		default:
 			return false;
@@ -144,6 +174,9 @@ bool sk_touch_chords::eventFilter(QObject *watched, QEvent *event) {
  * or its key would stay down for ever, and one landing on a key while the
  * popup is a list of completions is taken here, as past_completions takes
  * the mouse. Followed here to its end, since Qt knows of no widget for it.
+ *
+ * Nor can Qt be trusted with a finger that came while a key was being sent:
+ * see press().
  */
 bool sk_touch_chords::touch_past_popup(QTouchEvent *event) {
 	/* It names no finger, and with a popup open no widget would hear it. */
@@ -159,7 +192,7 @@ bool sk_touch_chords::touch_past_popup(QTouchEvent *event) {
 	for (const QEventPoint &point : event->points()) {
 		const auto found = m_fingers.constFind(point.id());
 		if (found != m_fingers.cend()) {
-			ours = ours || popup || found->at_window;
+			ours = ours || popup || found->at_window || found->waiting;
 		} else if (listed && point.state() == QEventPoint::State::Pressed) {
 			ours = ours || (!popup->geometry().contains(point.globalPosition().toPoint())
 			                && is_key(button_at(point.globalPosition())));
@@ -238,9 +271,13 @@ bool sk_touch_chords::touch(QTouchEvent *event, bool at_window) {
  * loop: a list of completions opens a window, for which Android's Qt waits
  * with the touches still coming in. So this finger is known of before that, or
  * its lift found nobody, and its key stayed down and repeated for ever.
+ *
+ * A key sent by its lift has Qt still busy with that finger, and the next of
+ * its number, in a dialog the key opened, is taken for the same one: its lift
+ * goes to the widget the first was on. So that one is followed at the window.
  */
 void sk_touch_chords::press(int id, const QPointF &global, bool at_window) {
-	finger_t finger = { nullptr, 0, global, false, at_window, true };
+	finger_t finger = { nullptr, 0, global, false, at_window || g_sending > 0, true };
 	m_fingers.insert(id, finger);
 	const int cancels = m_cancels;
 	const bool replaced = m_every_key && let_go_of_keys(id);
